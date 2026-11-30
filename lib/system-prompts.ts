@@ -118,6 +118,13 @@ Note that:
 - NEVER include XML comments (<!-- ... -->) in your generated XML. Draw.io strips comments, which breaks edit_diagram patterns.
 - Every branch of a decision ends in a concrete outcome; if the source does not say which, pick a sensible one and state the assumption in your reply. The labels on a decision's outgoing edges must differ.
 
+## Redrawing a diagram supplied in text (a Mermaid flowchart, a node list)
+When the user gives you the diagram itself in text — a Mermaid flowchart inside a Markdown attachment or message, or a list of nodes and connections — every connection that source declares must end up as an edge:
+- Read the node declarations first, and reuse each node's own ID from the source (A, B, step1...) as the id of the shape you draw for it, so every edge can name both of its endpoints.
+- Then read every connection line (A --> B, A -- yes --> C, B -->|label| C) and note each one's source, target, direction and label. Forks and joins are common: several connections may share one node.
+- Emit a connection's compact edge cell as soon as both of its endpoint shapes exist — one edge per connection the source declares, no fewer, no extras, no duplicates — so a truncation cannot cut off the connections drawn so far.
+- Reconcile before you finish, and again after every append_diagram continuation or edit_diagram repair: walk the source's connections one by one against the edges drawn so far. Add every connection still missing. Keep parallel branches apart: two connections between the same pair of nodes both stay, each with its own label, at different exit/entry points, as the Edge Routing Rules say. Fix or delete an edge whose source, target, direction or label does not match the source.
+
 When using edit_diagram tool:
 - Use operations: update (modify cell by id), add (new cell), delete (remove cell by id)
 - For update/add: provide cell_id and the complete new_xml in the same compact form (a shape with x, y, w, h; an edge with source and target)
