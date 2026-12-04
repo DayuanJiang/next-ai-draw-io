@@ -1597,7 +1597,8 @@
     "MiniMax-M2.7": {"tools":true,"images":false,"reasoning":true,"context":204800,"output":131072,"cost":{"input":0.3,"output":1.2,"cacheRead":0.06,"cacheWrite":0.375}},
     "MiniMax-M2.7-highspeed": {"tools":true,"images":false,"reasoning":true,"context":204800,"output":131072,"cost":{"input":0.6,"output":2.4,"cacheRead":0.06,"cacheWrite":0.375}},
     "MiniMax-M3": {"tools":true,"images":true,"reasoning":true,"context":1000000,"output":512000,"cost":{"input":0.3,"output":1.2,"cacheRead":0.06,"tiers":[{"above":512000,"input":0.6,"output":2.4,"cacheRead":0.12}]}},
-    "MiniMax-M3.1-Flash": {"tools":true,"images":true,"reasoning":true,"context":1000000,"output":524288,"cost":{"input":0.1494,"output":0.5976,"cacheRead":0.0149}}
+    "MiniMax-M3.1-Flash": {"tools":true,"images":true,"reasoning":true,"context":1000000,"output":524288,"cost":{"input":0.1494,"output":0.5976,"cacheRead":0.0149}},
+    "MiniMax-M4": {"tools":true,"images":true,"reasoning":true,"context":1000000,"output":262144,"cost":{"input":0.7491,"output":2.9963,"cacheRead":0.0449}}
   },
   "novita": {
     "apodex/apodex-1.1-mini": {"tools":true,"images":false,"reasoning":true,"context":262144,"output":262144,"cost":{"input":0,"output":0}},

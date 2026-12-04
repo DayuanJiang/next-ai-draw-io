@@ -306,6 +306,7 @@ function geminiThinkingOptions(
  * - AZURE_REASONING_SUMMARY: Azure reasoning summary (none/brief/detailed)
  * - BEDROCK_REASONING_BUDGET_TOKENS: Bedrock Claude reasoning budget in tokens (1024-64000)
  * - BEDROCK_REASONING_EFFORT: Bedrock reasoning effort (low/medium/high) for Nova, the GPT models and Claude 5 on the server's keys
+ * - MINIMAX_REASONING_EFFORT: MiniMax-M4 effort (low/medium/high/xhigh/max)
  * - OLLAMA_ENABLE_THINKING: Enable Ollama thinking mode (set to "true")
  */
 function buildProviderOptions(
@@ -315,6 +316,19 @@ function buildProviderOptions(
     const options: Record<string, any> = {}
 
     switch (provider) {
+        case "minimax": {
+            const effort = process.env.MINIMAX_REASONING_EFFORT
+            if (
+                modelId === "MiniMax-M4" &&
+                effort &&
+                ["low", "medium", "high", "xhigh", "max"].includes(effort)
+            ) {
+                // The endpoint selects the SDK. Each reads its own namespace.
+                options.anthropic = { effort }
+                options.minimax = { reasoningEffort: effort }
+            }
+            break
+        }
         case "openai": {
             const reasoningEffort = process.env.OPENAI_REASONING_EFFORT as
                 | "minimal"
