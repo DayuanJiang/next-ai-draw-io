@@ -61,6 +61,7 @@ import { clearHighlights } from "@/lib/drawio/editor-bridge"
 import { formatMessage } from "@/lib/i18n/utils"
 import { isLookupTool } from "@/lib/lookup-tools"
 import { isPdfFile, isTextFile } from "@/lib/pdf-utils"
+import { requestDiagnostics, watchedFetch } from "@/lib/request-diagnostics"
 import type { SessionMetadata, StoredMessage } from "@/lib/session-storage"
 import { sanitizeMessages } from "@/lib/session-storage"
 import { siteConfig } from "@/lib/site-config"
@@ -564,6 +565,8 @@ export function ChatEngineProvider({
         () =>
             new DefaultChatTransport<ChatUIMessage>({
                 api: getApiEndpoint("/api/chat"),
+                // Notes how far each request got, for the record of a failure
+                fetch: watchedFetch,
                 prepareSendMessagesRequest: async ({
                     id,
                     messages,
@@ -912,6 +915,7 @@ export function ChatEngineProvider({
                 // Where it was thrown: an error from inside the page (React's
                 // "Minified React error #185") cannot be located without it
                 stack: error.stack,
+                request: requestDiagnostics(),
             })
 
             // Not in another chat that came on screen meanwhile

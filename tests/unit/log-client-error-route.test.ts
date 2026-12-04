@@ -72,6 +72,39 @@ describe("/api/log-client-error", () => {
         })
     })
 
+    it("keeps how far a failed chat request got", async () => {
+        const request = {
+            online: true,
+            protocol: "h3",
+            answerStarted: false,
+            hidden: true,
+            ms: 15012,
+            network: "4g",
+            rtt: 150,
+        }
+        await POST(
+            post({
+                kind: "chat-error",
+                message: "Network error",
+                code: "network",
+                request,
+            }),
+        )
+        expect(sentTrace().metadata.request).toEqual(request)
+    })
+
+    it("refuses a request state that is not the page's", async () => {
+        const res = await POST(
+            post({
+                kind: "chat-error",
+                message: "Network error",
+                request: { online: "yes", answerStarted: false, hidden: false },
+            }),
+        )
+        expect(res.status).toBe(400)
+        expect(batch).not.toHaveBeenCalled()
+    })
+
     it("names a report the user sent, even without a note", async () => {
         await POST(post({ kind: "chat-error", message: "boom", note: "" }))
         expect(sentTrace()).toMatchObject({

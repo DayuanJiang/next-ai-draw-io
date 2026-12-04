@@ -17,6 +17,18 @@ const reportSchema = z.object({
     code: z.string().max(100).optional(),
     model: z.string().max(200).optional(),
     actions: z.array(z.string().max(100)).max(10).optional(),
+    // How far a failed chat request got (lib/request-diagnostics.ts)
+    request: z
+        .object({
+            online: z.boolean(),
+            protocol: z.string().max(20).optional(),
+            answerStarted: z.boolean(),
+            hidden: z.boolean(),
+            ms: z.number().min(0),
+            network: z.string().max(20).optional(),
+            rtt: z.number().min(0).optional(),
+        })
+        .optional(),
     version: z.string().max(50).optional(),
     sessionId: z.string().min(1).max(200).optional(),
 })
@@ -56,6 +68,7 @@ export async function POST(req: Request) {
         code,
         model,
         actions,
+        request,
     } = data
     const reported = note !== undefined
     const timestamp = new Date().toISOString()
@@ -77,6 +90,7 @@ export async function POST(req: Request) {
                             code,
                             model,
                             actions,
+                            request,
                             page,
                             version,
                             stack,
