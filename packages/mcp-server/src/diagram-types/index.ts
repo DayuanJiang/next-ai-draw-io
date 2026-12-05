@@ -10,6 +10,7 @@
  * the real ones with nine or ten classes, where its one-cell classes came
  * out on top of each other, so there is none.
  */
+import { mermaid } from "./mermaid.ts"
 import { sequence } from "./sequence.ts"
 import { swimlane, swimlaneHorizontal } from "./swimlane.ts"
 import type { DiagramType } from "./types.ts"
@@ -20,6 +21,7 @@ export const DIAGRAM_TYPES: DiagramType[] = [
     swimlane,
     swimlaneHorizontal,
     usecase,
+    mermaid,
 ]
 
 export const DIAGRAM_TYPE_NAMES = DIAGRAM_TYPES.map((type) => type.name)
