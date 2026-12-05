@@ -141,6 +141,73 @@ test("the record of a chat error says where it was thrown", async ({
     expect(records[0].stack).toContain("/_next/static/chunks/")
 })
 
+/** A server that keeps error records: what the page sends it */
+async function keepRecords(page: Page) {
+    const records: any[] = []
+    await page.route("**/api/log-client-error", (route) => {
+        if (route.request().method() !== "POST") {
+            return route.fulfill({ json: { enabled: true } })
+        }
+        records.push(route.request().postDataJSON())
+        return route.fulfill({ json: { logged: true } })
+    })
+    return records
+}
+
+test("the record of a request that never got an answer says so", async ({
+    page,
+}) => {
+    const records = await keepRecords(page)
+    await page.route("**/api/chat", (route) => route.abort("failed"))
+    await openApp(page)
+    await sendMessage(page, "Draw a box")
+    await expect(page.getByTestId("retry-button")).toBeVisible({
+        timeout: 15000,
+    })
+    await expect.poll(() => records.length).toBe(1)
+    expect(records[0].code).toBe("network")
+    expect(records[0].request).toMatchObject({
+        online: true,
+        answerStarted: false,
+        hidden: false,
+    })
+    expect(records[0].request.ms).toBeGreaterThanOrEqual(0)
+    // The page itself was loaded over some protocol
+    expect(records[0].request.protocol).toBeTruthy()
+})
+
+test("the record of an answer cut half way says the answer had started", async ({
+    page,
+}) => {
+    const records = await keepRecords(page)
+    await page.addInitScript(() => {
+        const realFetch = window.fetch
+        window.fetch = async (input, init) => {
+            const url = input instanceof Request ? input.url : String(input)
+            if (!url.endsWith("/api/chat")) return realFetch(input, init)
+            const body = new ReadableStream({
+                start(controller) {
+                    controller.enqueue(
+                        new TextEncoder().encode('data: {"type":"start"}\n\n'),
+                    )
+                    controller.error(new TypeError("network error"))
+                },
+            })
+            return new Response(body, {
+                headers: { "content-type": "text/event-stream" },
+            })
+        }
+    })
+    await openApp(page)
+    await sendMessage(page, "Draw a box")
+    await expect(page.getByTestId("retry-button")).toBeVisible({
+        timeout: 15000,
+    })
+    await expect.poll(() => records.length).toBe(1)
+    expect(records[0].code).toBe("connection_lost")
+    expect(records[0].request.answerStarted).toBe(true)
+})
+
 test("a provider rate limit is not shown as this site's quota", async ({
     page,
 }) => {

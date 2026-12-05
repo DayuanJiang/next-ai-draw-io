@@ -1,5 +1,6 @@
 import { toast } from "sonner"
 import { getApiEndpoint } from "@/lib/base-path"
+import type { RequestDiagnostics } from "@/lib/request-diagnostics"
 import { chatSessionId, recentActions } from "@/lib/user-actions"
 import { useUiStore } from "@/stores/ui-store"
 
@@ -22,6 +23,8 @@ export interface ErrorReport {
     model?: string
     /** The user's last actions when it happened (else those of now) */
     actions?: string[]
+    /** How far a failed chat request got */
+    request?: RequestDiagnostics
 }
 
 const ENDPOINT = "/api/log-client-error"
@@ -68,6 +71,7 @@ export async function sendErrorReport(report: ErrorReport): Promise<boolean> {
                 code: report.code?.slice(0, 100),
                 model: report.model?.slice(0, 200),
                 actions: report.actions ?? recentActions(),
+                request: report.request,
                 page: location.pathname.slice(0, 500),
                 version: process.env.APP_VERSION,
                 sessionId: chatSessionId(),
