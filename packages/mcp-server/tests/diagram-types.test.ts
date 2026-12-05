@@ -124,6 +124,46 @@ describe.each(DIAGRAM_TYPES)("the $name guide", (type) => {
     })
 })
 
+describe("the mermaid guide", () => {
+    const type = DIAGRAM_TYPES.find((t) => t.name === "mermaid")
+    const prepared = prepareNewDiagram(type?.example ?? "")
+    const cells = prepared.ok ? cellsOf(prepared.xml) : []
+    const guide = type?.guide("draw_tool", "edit_tool") ?? ""
+    const texts = (edge: boolean) =>
+        cells
+            .filter((c) => (c.getAttribute("edge") === "1") === edge)
+            .filter((c) => !["0", "1"].includes(c.getAttribute("id") ?? ""))
+            .map((c) => c.getAttribute("value") ?? "")
+
+    it("draws every node, the subgraph and every connection of its source", () => {
+        // A[...], B{...}, C, D, E and the subgraph; five connections
+        expect(texts(false).sort()).toEqual(
+            [
+                "Back-order",
+                "In stock?",
+                "Order received",
+                "Pack",
+                "Shipping",
+                "Ship",
+            ].sort(),
+        )
+        expect(texts(true).sort()).toEqual(["", "", "", "No", "Yes"])
+        expect(guide).toContain("flowchart TD")
+    })
+
+    it("numbers its cells itself, whatever the nodes are called in the source", () => {
+        const ids = cells.map((c) => c.getAttribute("id"))
+        expect(ids).not.toContain("A")
+        expect(guide).toContain("the names in the source (A, B) are not ids")
+    })
+
+    it("leaves later requests to the canvas and the user's own changes", () => {
+        expect(guide).toContain(
+            "A later request changes the canvas as it is then, with edit_tool or a new drawing, and what the user changed by hand stays.",
+        )
+    })
+})
+
 describe("the swimlane guide's example", () => {
     const type = DIAGRAM_TYPES.find((t) => t.name === "swimlane")
     const prepared = prepareNewDiagram(type?.example ?? "")

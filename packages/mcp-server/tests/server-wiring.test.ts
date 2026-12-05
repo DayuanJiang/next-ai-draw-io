@@ -253,7 +253,7 @@ describe("MCP server wiring", () => {
         const text = textOf(await callTool("get_drawing_guide", {}))
         expect(text).toContain("topic=<type>")
         expect(text).toContain(
-            "(sequence, swimlane, swimlane-horizontal, usecase)",
+            "(sequence, swimlane, swimlane-horizontal, usecase, mermaid)",
         )
     })
 })
