@@ -1,4 +1,11 @@
-import { FileUp, Pencil, Plus, Search, Trash2 } from "lucide-react"
+import {
+    FileUp,
+    MessageSquarePlus,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+} from "lucide-react"
 import { useParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import {
@@ -16,9 +23,10 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover"
+import { useDiagram } from "@/contexts/diagram-context"
 import { useDictionary } from "@/hooks/use-dictionary"
 import { formatRelativeTime } from "@/lib/relative-time"
-import { cn } from "@/lib/utils"
+import { cn, isRealDiagram } from "@/lib/utils"
 import { useChatEngine } from "./chat-engine"
 
 /** Title shown for a session, with the default "New Chat" localized */
@@ -50,6 +58,7 @@ export function SessionMenu({
     const t = dict.sessionHistory
     const params = useParams<{ lang: string }>()
     const engine = useChatEngine()
+    const { chartXML } = useDiagram()
     const [open, setOpen] = useState(false)
     const title = useSessionTitle()
     const [query, setQuery] = useState("")
@@ -161,6 +170,20 @@ export function SessionMenu({
                                 {dict.workspace.openFile}
                             </button>
                         </div>
+                        <button
+                            type="button"
+                            disabled={engine.isBusy || !isRealDiagram(chartXML)}
+                            onClick={() => {
+                                setOpen(false)
+                                engine.newChatKeepingDiagram()
+                            }}
+                            hidden={hideActions}
+                            className="mt-1.5 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
+                            data-testid="new-chat-keep-diagram"
+                        >
+                            <MessageSquarePlus className="size-3.5" />
+                            {dict.nav.newChatKeepDiagram}
+                        </button>
                     </div>
 
                     {engine.sessions.length > 0 && (

@@ -10,6 +10,7 @@
     },
     "nav": {
         "newChat": "新建图纸",
+        "newChatKeepDiagram": "保留图表，新建对话",
         "settings": "设置",
         "docs": "文档",
         "hidePanel": "隐藏聊天面板",
