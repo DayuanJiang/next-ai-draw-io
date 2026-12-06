@@ -310,6 +310,8 @@ export interface ChatEngine {
     currentTitle: string | null
     isRestored: boolean
     newChat: () => Promise<void>
+    /** A new chat on the diagram now on the canvas (the old chat is saved) */
+    newChatKeepingDiagram: () => Promise<void>
     selectSession: (id: string) => Promise<void>
     deleteSession: (id: string) => Promise<void>
     renameSession: (title: string) => Promise<void>
@@ -2390,7 +2392,8 @@ export function ChatEngineProvider({
     )
 
     // Clear everything for a new conversation (the old one is saved)
-    const startNewChat = (keepComposer = false) => {
+    // keepDiagram: the canvas stays, only the conversation starts over
+    const startNewChat = (keepComposer = false, keepDiagram = false) => {
         // Clear session state BEFORE the URL, so the URL effect does not
         // bring the old session back
         sessionManager.clearCurrentSession()
@@ -2399,7 +2402,7 @@ export function ChatEngineProvider({
         // A new conversation brings the start screen back
         useUiStore.getState().setHeroDismissed(false)
         setMessages([])
-        clearDiagram()
+        if (!keepDiagram) clearDiagram()
         // The named styles of the chat left are not the new one's (a file
         // opened into it is not synced as a session, which resets them)
         resetStyleClasses()
@@ -2416,12 +2419,14 @@ export function ChatEngineProvider({
         setUrlSession(null)
     }
 
-    const newChat = async () => {
+    const newChatWith = async (keepDiagram: boolean) => {
         if (!canStartTurn()) return
-        noteAction("new chat")
+        noteAction(keepDiagram ? "new chat keeping diagram" : "new chat")
         const start = () => {
             if (isTurnActive()) return
-            startNewChat()
+            startNewChat(false, keepDiagram)
+            // The effect that follows session changes would clear the canvas
+            if (keepDiagram) lastSyncedSessionIdRef.current = null
             toast.success(dict.dialogs.clearSuccess)
             focusComposer()
         }
@@ -2432,6 +2437,8 @@ export function ChatEngineProvider({
             start()
         })
     }
+    const newChat = () => newChatWith(false)
+    const newChatKeepingDiagram = () => newChatWith(true)
 
     const renameSession = useCallback(
         async (title: string) => {
@@ -2542,6 +2549,7 @@ export function ChatEngineProvider({
         currentTitle: sessionManager.currentSession?.title ?? pendingTitle,
         isRestored,
         newChat,
+        newChatKeepingDiagram,
         selectSession,
         deleteSession,
         renameSession,
