@@ -192,6 +192,37 @@ test.describe("Saved chats", () => {
         await expect(page.locator('[data-testid="lobby-hero"]')).toBeVisible()
     })
 
+    test("a new chat that keeps the diagram keeps it on the canvas", async ({
+        page,
+    }) => {
+        const bodies: unknown[] = []
+        await page.route("**/api/chat", (route) => {
+            bodies.push(route.request().postDataJSON())
+            return route.fulfill({
+                status: 200,
+                contentType: "text/event-stream",
+                body: createTextOnlyResponse("Seen."),
+            })
+        })
+        await openApp(page)
+        await storeChat(page, savedChat("one", 1000, ["Alpha"]))
+        await openChat(page, "one", "Alpha")
+        await page.locator('[data-testid="session-title"]').click()
+        await page.locator('[data-testid="new-chat-keep-diagram"]').click()
+        await expect(page).not.toHaveURL(/session=/)
+        // The effect that follows session changes and the autosave have run
+        await page.waitForTimeout(1500)
+        await expect(
+            getIframeContent(page).getByText("Alpha", { exact: true }),
+        ).toBeVisible()
+        await expect(page.locator('[data-testid="lobby-hero"]')).toBeHidden()
+        expect((await storedChats(page)).one.messages).toHaveLength(2)
+        // The new chat sends the kept diagram with its first message
+        await sendMessage(page, "hi")
+        await expect(page.getByText("Seen.")).toBeVisible()
+        expect(JSON.stringify(bodies[0])).toContain("Alpha")
+    })
+
     test("an edit after a reload gets the named style that the chat's drawing defined", async ({
         page,
     }) => {
