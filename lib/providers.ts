@@ -316,6 +316,16 @@ const defs = {
         modelList: "openai",
         logo: "openai",
     },
+    aimlapi: {
+        label: "AI/ML API",
+        sdk: "openai-compatible",
+        credential: "apiKey",
+        group: "aggregators",
+        envPrefix: "AIMLAPI",
+        defaultBaseUrl: "https://api.aimlapi.com/v1",
+        apiKeyUrl: "https://aimlapi.com/app/keys",
+        modelList: "openai",
+    },
     qiniu: {
         label: "Qiniu",
         sdk: "openai-compatible",

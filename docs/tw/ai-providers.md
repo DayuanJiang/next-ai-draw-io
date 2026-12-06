@@ -245,6 +245,19 @@ AI_MODEL=your_model_id
 ATLASCLOUD_BASE_URL=https://your-custom-endpoint
 ```
 
+### AI/ML API
+
+```bash
+AIMLAPI_API_KEY=your_api_key
+AI_MODEL=your_model_id
+```
+
+應用程式會使用您的 Key 從 AI/ML API 讀取模型列表。也可以設定自訂端點。不設定時使用 `https://api.aimlapi.com/v1`：
+
+```bash
+AIMLAPI_BASE_URL=https://your-custom-endpoint
+```
+
 ### Qiniu（七牛雲）
 
 ```bash
@@ -409,7 +422,7 @@ AI_MODEL=your_model_id
 如果您設定了多家服務商的 API Key，就必須設定 `AI_PROVIDER`：
 
 ```bash
-AI_PROVIDER=google  # 或：openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, atlascloud, custom
+AI_PROVIDER=google  # 或：openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, atlascloud, aimlapi, custom
 ```
 
 ## 為所有使用者提供多個模型

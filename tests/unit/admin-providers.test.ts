@@ -670,6 +670,7 @@ describe("credEnvNames", () => {
             modelscope: "MODELSCOPE",
             novita: "NOVITA",
             atlascloud: "ATLASCLOUD",
+            aimlapi: "AIMLAPI",
             qiniu: "QINIU",
             gateway: "AI_GATEWAY",
             bedrock: null,

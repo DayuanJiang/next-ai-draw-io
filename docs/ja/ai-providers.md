@@ -245,6 +245,19 @@ AI_MODEL=your_model_id
 ATLASCLOUD_BASE_URL=https://your-custom-endpoint
 ```
 
+### AI/ML API
+
+```bash
+AIMLAPI_API_KEY=your_api_key
+AI_MODEL=your_model_id
+```
+
+アプリはキーを使って AI/ML API からモデル一覧を読み込みます。必要に応じて、カスタムエンドポイントを設定できます。設定しない場合は `https://api.aimlapi.com/v1` が使われます。
+
+```bash
+AIMLAPI_BASE_URL=https://your-custom-endpoint
+```
+
 ### Qiniu（Qiniu Cloud）
 
 ```bash
@@ -409,7 +422,7 @@ AI_MODEL=your_model_id
 複数のプロバイダーの API キーを設定した場合は、`AI_PROVIDER` を設定する必要があります。
 
 ```bash
-AI_PROVIDER=google  # または: openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, atlascloud, custom
+AI_PROVIDER=google  # または: openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, atlascloud, aimlapi, custom
 ```
 
 ## 全ユーザーに複数のモデルを提供する
