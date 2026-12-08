@@ -206,8 +206,10 @@ export function searchTemplates(
     templates: Template[],
     query: string,
 ): Template[] {
-    if (!query.trim()) return templates
-    const lowerQuery = query.toLowerCase()
+    // The panel searches with what is typed in the box, spaces and all: a
+    // query with one around it still names the text the user means
+    const lowerQuery = query.trim().toLowerCase()
+    if (!lowerQuery) return templates
     return templates.filter((t) => {
         const titleMatch = t.title.toLowerCase().includes(lowerQuery)
         const descMatch =
