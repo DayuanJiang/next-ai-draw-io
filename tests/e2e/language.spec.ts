@@ -68,6 +68,20 @@ test.describe("Language Switching", () => {
         })
     })
 
+    test("a page added in draw.io is named like the app's pages", async ({
+        page,
+    }) => {
+        await openApp(page, { path: "/zh" })
+        await page.getByTestId("draw-yourself").click()
+        await expect(page.getByTestId("canvas-loading")).toHaveCount(0)
+        const tabs = page.frameLocator("iframe").locator(".geTabContainer")
+        await expect(tabs.getByText("Page-1", { exact: true })).toBeVisible()
+        // draw.io's own "+" beside the tabs; in Chinese it named the page
+        // "第 2 页", next to the app's "Page-1"
+        await tabs.locator('[title="插入页面"]').click()
+        await expect(tabs.getByText("Page-2", { exact: true })).toBeVisible()
+    })
+
     test("importing a file that is not a saved prompts export says so in the page's language", async ({
         page,
     }) => {

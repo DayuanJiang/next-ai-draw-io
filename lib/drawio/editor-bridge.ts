@@ -72,6 +72,7 @@ export function attachEditor(editorUi: EditorUi, frameWindow: FrameWindow) {
     confirmDeleteAll()
     nameEmbedFiles()
     savePdfsOnDesktop()
+    sharePageNames()
     useCanvasStore.getState().set({ hasEditor: true })
     syncAll()
 }
@@ -85,6 +86,14 @@ function quietUnload() {
     } catch {
         // ignore
     }
+}
+
+// The app, the MCP server and the model name pages "Page-N". draw.io names
+// the pages it makes itself in its language ("第 2 页"), so one document
+// had both kinds of names side by side. It names them "Page-N" as well.
+function sharePageNames() {
+    const resources = win?.mxResources?.resources
+    if (resources?.pageWithNumber) resources.pageWithNumber = "Page-{1}"
 }
 
 // draw.io's pages menu removes every page at once with "Delete All": ask
