@@ -1,18 +1,31 @@
 import {
+    Bug,
+    Check,
+    ExternalLink,
     Info,
+    Lightbulb,
+    Loader2,
+    MessageSquareText,
     Monitor,
     Moon,
     PenTool,
+    Send,
     Settings2,
     Sparkles,
     Sun,
     Terminal,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import {
+    useParams,
+    usePathname,
+    useRouter,
+    useSearchParams,
+} from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { useChatEngine } from "@/components/chat/chat-engine"
+import { useSessionTitle } from "@/components/chat/session-menu"
 import { GitHubIcon } from "@/components/icons/github"
 import { ModelConfigDialog } from "@/components/model-config-dialog"
 import { SettingsHeader } from "@/components/settings/settings-header"
@@ -34,10 +47,19 @@ import {
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { BrandMark } from "@/components/workspace/brand-mark"
+import { useDiagram } from "@/contexts/diagram-context"
 import { useDictionary } from "@/hooks/use-dictionary"
 import { getApiEndpoint } from "@/lib/base-path"
+import {
+    chatForFeedback,
+    feedbackIssueUrl,
+    reportsEnabled,
+    sendErrorReport,
+} from "@/lib/client-error-report"
 import { i18n, type Locale } from "@/lib/i18n/config"
 import { formatMessage } from "@/lib/i18n/utils"
+import { formatRelativeTime } from "@/lib/relative-time"
+import { getSession } from "@/lib/session-storage"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { noteAction } from "@/lib/user-actions"
 import { cn } from "@/lib/utils"
@@ -576,6 +598,285 @@ function DrawingTab() {
     )
 }
 
+type FeedbackType = "problem" | "idea" | "other"
+
+interface FeedbackDraft {
+    type: FeedbackType
+    text: string
+    contact: string
+    /** The chat it is about: "none", "current" (the one on screen) or a
+     * saved chat's id; null until the user chooses (the chat on screen
+     * when it has messages) */
+    chat: string | null
+}
+
+const EMPTY_FEEDBACK: FeedbackDraft = {
+    type: "problem",
+    text: "",
+    contact: "",
+    chat: null,
+}
+
+/**
+ * A message to the maintainers: a type, the text, where to answer, and
+ * the chat it is about, chosen from the saved chats. On a server that does not keep
+ * reports, Send becomes a link to a new GitHub issue with the same text.
+ * The draft lives in the dialog, so it is still there after a look at
+ * another tab.
+ */
+function FeedbackTab({
+    draft,
+    setDraft,
+}: {
+    draft: FeedbackDraft
+    setDraft: (draft: FeedbackDraft) => void
+}) {
+    const dict = useDictionary()
+    const t = dict.settings
+    const params = useParams<{ lang: string }>()
+    const engine = useChatEngine()
+    const currentTitle = useSessionTitle()
+    const { chartXMLRef } = useDiagram()
+    const [enabled, setEnabled] = useState<boolean | null>(null)
+    const [status, setStatus] = useState<
+        "idle" | "sending" | "failed" | "sent"
+    >("idle")
+
+    useEffect(() => {
+        let mounted = true
+        reportsEnabled().then((value) => {
+            if (mounted) setEnabled(value)
+        })
+        return () => {
+            mounted = false
+        }
+    }, [])
+
+    const hasCurrent = engine.messages.length > 0
+    const otherChats = engine.sessions.filter(
+        (s) => s.id !== engine.currentSessionId && s.messageCount > 0,
+    )
+    const wanted = draft.chat ?? (hasCurrent ? "current" : "none")
+    // A chat deleted since it was chosen is no choice any more
+    const chat =
+        (wanted === "current" && hasCurrent) ||
+        otherChats.some((s) => s.id === wanted)
+            ? wanted
+            : "none"
+
+    const send = async () => {
+        setStatus("sending")
+        noteAction("send feedback")
+        const about =
+            chat === "current"
+                ? {
+                      title: engine.currentTitle,
+                      messages: engine.messages,
+                      diagramXml: chartXMLRef.current,
+                  }
+                : chat === "none"
+                  ? null
+                  : await getSession(chat)
+        const sent = await sendErrorReport({
+            kind: "feedback",
+            message: "",
+            note: draft.text.trim(),
+            code: draft.type,
+            contact: draft.contact.trim() || undefined,
+            chat: about ? chatForFeedback(about) : undefined,
+        })
+        if (sent) setDraft(EMPTY_FEEDBACK)
+        setStatus(sent ? "sent" : "failed")
+    }
+
+    if (status === "sent") {
+        return (
+            <div
+                className="flex flex-col items-center gap-3 py-16 text-center"
+                data-testid="feedback-sent"
+            >
+                <span className="inline-flex size-10 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                    <Check className="size-5" />
+                </span>
+                <p className="text-sm" aria-live="polite">
+                    {t.feedbackThanks}
+                </p>
+                <Button
+                    variant="outline"
+                    onClick={() => setStatus("idle")}
+                    className="h-8 rounded-lg px-3 text-xs"
+                >
+                    {t.feedbackAnother}
+                </Button>
+            </div>
+        )
+    }
+
+    return (
+        <div>
+            <p className="max-w-[40em] pb-2 text-[13px] text-muted-foreground">
+                {enabled === false
+                    ? t.feedbackGithubDescription
+                    : t.feedbackIntro}
+            </p>
+            <div className="divide-y divide-border">
+                <Row label={t.feedbackType}>
+                    <Segmented<FeedbackType>
+                        label={t.feedbackType}
+                        value={draft.type}
+                        onChange={(type) => setDraft({ ...draft, type })}
+                        options={[
+                            {
+                                value: "problem",
+                                label: t.feedbackProblem,
+                                icon: <Bug />,
+                            },
+                            {
+                                value: "idea",
+                                label: t.feedbackIdea,
+                                icon: <Lightbulb />,
+                            },
+                            { value: "other", label: t.feedbackOther },
+                        ]}
+                    />
+                </Row>
+                <Row label={t.feedbackMessage} htmlFor="feedback-text" stacked>
+                    <Textarea
+                        id="feedback-text"
+                        value={draft.text}
+                        onChange={(e) =>
+                            setDraft({ ...draft, text: e.target.value })
+                        }
+                        placeholder={t.feedbackPlaceholder}
+                        className="max-h-[220px] min-h-[120px] text-sm"
+                        maxLength={2000}
+                    />
+                </Row>
+                {/* A GitHub issue is public and has its own author */}
+                {enabled !== false && (
+                    <>
+                        <Row
+                            label={t.feedbackChat}
+                            description={t.feedbackChatDescription}
+                            htmlFor="feedback-chat"
+                        >
+                            <Select
+                                value={chat}
+                                onValueChange={(chat) =>
+                                    setDraft({ ...draft, chat })
+                                }
+                            >
+                                <SelectTrigger
+                                    id="feedback-chat"
+                                    className="h-8 w-[280px] rounded-lg"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="max-w-[var(--radix-select-trigger-width)]">
+                                    <SelectItem value="none">
+                                        {t.feedbackChatNone}
+                                    </SelectItem>
+                                    {hasCurrent && (
+                                        <SelectItem value="current">
+                                            <span className="block max-w-[216px] truncate">
+                                                {t.feedbackChatCurrent}
+                                                {currentTitle}
+                                            </span>
+                                        </SelectItem>
+                                    )}
+                                    {otherChats.map((s) => (
+                                        <SelectItem key={s.id} value={s.id}>
+                                            <span className="block max-w-[150px] truncate">
+                                                {s.title === "New Chat"
+                                                    ? dict.workspace.untitled
+                                                    : s.title}
+                                            </span>
+                                            <span className="shrink-0 text-xs text-muted-foreground">
+                                                {formatRelativeTime(
+                                                    s.updatedAt,
+                                                    params.lang,
+                                                    dict.sessionHistory.justNow,
+                                                )}
+                                            </span>
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </Row>
+                        <Row
+                            label={t.feedbackContact}
+                            description={t.feedbackContactDescription}
+                            htmlFor="feedback-contact"
+                            stacked
+                        >
+                            <Input
+                                id="feedback-contact"
+                                value={draft.contact}
+                                onChange={(e) =>
+                                    setDraft({
+                                        ...draft,
+                                        contact: e.target.value,
+                                    })
+                                }
+                                maxLength={200}
+                                autoComplete="email"
+                                className="h-9"
+                            />
+                        </Row>
+                    </>
+                )}
+            </div>
+            <div className="flex items-center justify-between gap-4 pt-3">
+                <p
+                    className={cn(
+                        "text-xs text-muted-foreground",
+                        status === "failed" && "text-destructive",
+                    )}
+                >
+                    {status === "failed"
+                        ? dict.report.failed
+                        : enabled !== false && t.feedbackSentWith}
+                </p>
+                {enabled === false ? (
+                    <Button
+                        disabled={!draft.text.trim()}
+                        onClick={() =>
+                            window.open(
+                                feedbackIssueUrl(draft.type, draft.text),
+                                "_blank",
+                                "noopener,noreferrer",
+                            )
+                        }
+                        className="h-9 shrink-0 rounded-lg px-4"
+                        data-testid="feedback-github"
+                    >
+                        <ExternalLink />
+                        {t.feedbackGithub}
+                    </Button>
+                ) : (
+                    <Button
+                        onClick={send}
+                        disabled={
+                            !draft.text.trim() ||
+                            status === "sending" ||
+                            enabled === null
+                        }
+                        className="h-9 shrink-0 rounded-lg px-4"
+                        data-testid="feedback-send"
+                    >
+                        {status === "sending" ? (
+                            <Loader2 className="animate-spin" />
+                        ) : (
+                            <Send />
+                        )}
+                        {t.feedbackSend}
+                    </Button>
+                )}
+            </div>
+        </div>
+    )
+}
+
 function AboutTab() {
     const dict = useDictionary()
     const pathname = usePathname()
@@ -655,10 +956,13 @@ export function SettingsDialog() {
     const tab = useUiStore((s) => s.settingsTab)
     const setTab = useUiStore((s) => s.setSettingsTab)
 
+    const [feedback, setFeedback] = useState(EMPTY_FEEDBACK)
+
     const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
         { id: "models", label: t.tabModels, icon: <Sparkles /> },
         { id: "general", label: t.tabGeneral, icon: <Settings2 /> },
         { id: "drawing", label: t.tabDrawing, icon: <PenTool /> },
+        { id: "feedback", label: t.tabFeedback, icon: <MessageSquareText /> },
         { id: "about", label: t.tabAbout, icon: <Info /> },
     ]
     const current = tabs.find((item) => item.id === tab) ?? tabs[0]
@@ -713,6 +1017,12 @@ export function SettingsDialog() {
                                     <GeneralTab open={open} />
                                 )}
                                 {current.id === "drawing" && <DrawingTab />}
+                                {current.id === "feedback" && (
+                                    <FeedbackTab
+                                        draft={feedback}
+                                        setDraft={setFeedback}
+                                    />
+                                )}
                                 {current.id === "about" && <AboutTab />}
                             </div>
                         </>

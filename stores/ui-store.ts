@@ -2,7 +2,12 @@ import { create } from "zustand"
 import type { ErrorReport } from "@/lib/client-error-report"
 import { noteAction } from "@/lib/user-actions"
 
-export type SettingsTab = "models" | "general" | "drawing" | "about"
+export type SettingsTab =
+    | "models"
+    | "general"
+    | "drawing"
+    | "feedback"
+    | "about"
 /** The models tab: its provider list, the provider picker or a provider */
 export type ModelsPage = "list" | "picker" | { providerId: string }
 export type MobileView = "canvas" | "chat"
