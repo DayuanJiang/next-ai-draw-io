@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 // Each test loads the module fresh: it remembers per page load whether
 // reports are kept and which errors it already sent
@@ -321,5 +322,116 @@ describe("sendErrorReport", () => {
         expect(posts()[0].stack).toBe(
             "    at f (http://localhost/_next/a.js:1:2)\ng@http://localhost/_next/b.js:3:4",
         )
+    })
+
+    it("sends feedback with the chat the user chose, apart from the chat on screen", async () => {
+        localStorage.setItem(STORAGE_KEYS.sessionId, "session-1")
+        const { sendErrorReport } = await load()
+        const chat = {
+            title: "Draw a box",
+            messages: [{ role: "user", text: "Draw a box" }],
+            diagramXml: "<mxfile/>",
+        }
+        await sendErrorReport({
+            kind: "feedback",
+            message: "",
+            note: "hi",
+            code: "idea",
+            contact: "me@example.com",
+            chat,
+        })
+        await sendErrorReport({ kind: "toast", message: "boom" })
+        localStorage.removeItem(STORAGE_KEYS.sessionId)
+        expect(posts()[0]).toMatchObject({
+            kind: "feedback",
+            note: "hi",
+            code: "idea",
+            contact: "me@example.com",
+            chat,
+        })
+        expect(posts()[0].sessionId).toBeUndefined()
+        // A chat with its diagram is over what a keepalive request carries
+        const inits = fetchMock.mock.calls
+            .map(([, init]) => init)
+            .filter((init) => init?.method === "POST")
+        expect(inits[0]?.keepalive).toBe(false)
+        // An error report still goes into the chat on screen
+        expect(posts()[1].sessionId).toBe("session-1")
+        expect(inits[1]?.keepalive).toBe(true)
+    })
+})
+
+describe("chatForFeedback", () => {
+    it("keeps each message's text, tool names and trace, and the diagram", async () => {
+        const { chatForFeedback } = await load()
+        const chat = chatForFeedback({
+            title: "Draw a box",
+            diagramXml: "<mxfile/>",
+            messages: [
+                {
+                    role: "user",
+                    parts: [
+                        { type: "text", text: "Draw a box" },
+                        { type: "file", url: "data:image/png;base64,AAAA" },
+                    ],
+                },
+                {
+                    role: "assistant",
+                    parts: [
+                        { type: "text", text: "Here it is." },
+                        {
+                            type: "tool-display_diagram",
+                            input: { xml: "<x/>" },
+                        },
+                    ],
+                    metadata: { traceId: "trace-1" },
+                },
+                // A notice has neither text nor a tool call
+                { role: "assistant", parts: [{ type: "data-notice" }] },
+            ] as any,
+        })
+        expect(chat).toEqual({
+            title: "Draw a box",
+            diagramXml: "<mxfile/>",
+            messages: [
+                { role: "user", text: "Draw a box" },
+                {
+                    role: "assistant",
+                    text: "Here it is.",
+                    tools: ["display_diagram"],
+                    traceId: "trace-1",
+                },
+            ],
+        })
+    })
+
+    it("keeps the latest 40 messages and the start of a long text", async () => {
+        const { chatForFeedback } = await load()
+        const chat = chatForFeedback({
+            title: null,
+            messages: Array.from({ length: 45 }, (_, i) => ({
+                role: "user",
+                parts: [{ type: "text", text: `${i} ${"x".repeat(5000)}` }],
+            })) as any,
+        })
+        expect(chat.title).toBeUndefined()
+        expect(chat.diagramXml).toBeUndefined()
+        expect(chat.messages).toHaveLength(40)
+        expect(chat.messages[0].text.startsWith("5 ")).toBe(true)
+        expect(chat.messages[0].text).toHaveLength(4000)
+    })
+})
+
+describe("feedbackIssueUrl", () => {
+    it("fills a GitHub issue with the type and the text, at a length GitHub takes", async () => {
+        const { feedbackIssueUrl } = await load()
+        const params = new URL(feedbackIssueUrl("idea", "Transparent PNG"))
+            .searchParams
+        expect(params.get("title")).toBe("[Feedback: idea] ")
+        expect(params.get("body")).toContain("Transparent PNG")
+        expect(params.get("body")).toContain("Browser:")
+        expect(
+            feedbackIssueUrl("problem", "图".repeat(2000)).length,
+        ).toBeLessThan(8000)
     })
 })

@@ -8,7 +8,7 @@ import { getUserIdFromRequest } from "@/lib/user-id"
 // (with a note, which may be empty). Each one becomes a Langfuse trace, in
 // the chat's session when the page knows it.
 const reportSchema = z.object({
-    kind: z.enum(["crash", "uncaught", "toast", "chat-error"]),
+    kind: z.enum(["crash", "uncaught", "toast", "chat-error", "feedback"]),
     message: z.string().max(2000),
     stack: z.string().max(4000).optional(),
     note: z.string().max(2000).optional(),
@@ -16,6 +16,25 @@ const reportSchema = z.object({
     // A chat error's code and model, and the user's last actions (names)
     code: z.string().max(100).optional(),
     model: z.string().max(200).optional(),
+    // Where to answer a feedback message, and the chat it is about (see
+    // chatForFeedback in lib/client-error-report.ts)
+    contact: z.string().max(200).optional(),
+    chat: z
+        .object({
+            title: z.string().max(200).optional(),
+            messages: z
+                .array(
+                    z.object({
+                        role: z.string().max(20),
+                        text: z.string().max(4000),
+                        tools: z.array(z.string().max(100)).max(50).optional(),
+                        traceId: z.string().max(100).optional(),
+                    }),
+                )
+                .max(40),
+            diagramXml: z.string().max(200_000).optional(),
+        })
+        .optional(),
     actions: z.array(z.string().max(100)).max(10).optional(),
     // How far a failed chat request got (lib/request-diagnostics.ts)
     request: z
@@ -67,6 +86,8 @@ export async function POST(req: Request) {
         sessionId,
         code,
         model,
+        contact,
+        chat,
         actions,
         request,
     } = data
@@ -83,12 +104,20 @@ export async function POST(req: Request) {
                         id: randomUUID(),
                         name: reported ? "user-report" : "client-error",
                         sessionId,
-                        userId: getUserIdFromRequest(req),
-                        input: reported ? { note, message } : { message },
+                        // Feedback about no chat has no user id either:
+                        // that leads to the user's chats
+                        userId:
+                            kind === "feedback" && !chat
+                                ? undefined
+                                : getUserIdFromRequest(req),
+                        input: reported
+                            ? { note, message, ...(chat && { chat }) }
+                            : { message },
                         metadata: {
                             kind,
                             code,
                             model,
+                            contact,
                             actions,
                             request,
                             page,

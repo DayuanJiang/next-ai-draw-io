@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test"
 import {
     expect,
     openApp,
@@ -5,6 +6,7 @@ import {
     sendMessage,
     test,
 } from "./lib/fixtures"
+import { sse } from "./lib/helpers"
 
 test.describe("Settings", () => {
     test.beforeEach(async ({ page }) => {
@@ -168,5 +170,178 @@ test.describe("Settings", () => {
         }
         await dialog.getByRole("radio", { name: "Dark" }).click()
         await expect(page.locator("html")).toHaveClass(/dark/)
+    })
+
+    test.describe("feedback", () => {
+        /** Answers for the server's report route; returns what was posted */
+        async function reportRoute(page: Page, enabled: boolean) {
+            const sent: any[] = []
+            await page.route("**/api/log-client-error", (route) => {
+                if (route.request().method() === "GET") {
+                    return route.fulfill({ json: { enabled } })
+                }
+                sent.push(route.request().postDataJSON())
+                return route.fulfill({ json: { success: true, logged: true } })
+            })
+            // The page asks once per load whether reports are kept
+            await openApp(page)
+            return sent
+        }
+
+        /** Every chat request gets a short answer; the nth one's trace is
+         * "trace-n" */
+        async function answerChats(page: Page) {
+            let n = 0
+            await page.route("**/api/chat", (route) => {
+                n++
+                return route.fulfill({
+                    status: 200,
+                    contentType: "text/event-stream",
+                    body: sse([
+                        {
+                            type: "start",
+                            messageMetadata: { traceId: `trace-${n}` },
+                        },
+                        { type: "text-start", id: `t${n}` },
+                        {
+                            type: "text-delta",
+                            id: `t${n}`,
+                            delta: `Answer ${n}`,
+                        },
+                        { type: "text-end", id: `t${n}` },
+                        { type: "finish" },
+                    ]),
+                })
+            })
+        }
+
+        test("is sent with its type, contact and the chat on screen", async ({
+            page,
+        }) => {
+            await answerChats(page)
+            const sent = await reportRoute(page, true)
+            await sendMessage(page, "Draw a box")
+            await expect(page.getByText("Answer 1")).toBeVisible()
+            await openSettingsTab(page, "feedback")
+
+            const dialog = page.locator('[role="dialog"]')
+            const send = dialog.getByTestId("feedback-send")
+            await expect(send).toBeDisabled()
+            // The chat on screen is the one it is about, until another is
+            // chosen
+            await expect(dialog.locator("#feedback-chat")).toHaveText(
+                "Current: Draw a box",
+            )
+            await dialog.getByRole("radio", { name: "Idea" }).click()
+            await dialog
+                .locator("#feedback-text")
+                .fill("Transparent PNG export, please")
+            await dialog.locator("#feedback-contact").fill("me@example.com")
+            await send.click()
+
+            await expect(
+                dialog.getByText("Thanks, we got your feedback."),
+            ).toBeVisible()
+            expect(sent).toHaveLength(1)
+            expect(sent[0]).toMatchObject({
+                kind: "feedback",
+                code: "idea",
+                note: "Transparent PNG export, please",
+                contact: "me@example.com",
+                chat: {
+                    title: "Draw a box",
+                    messages: [
+                        { role: "user", text: "Draw a box" },
+                        {
+                            role: "assistant",
+                            text: "Answer 1",
+                            traceId: "trace-1",
+                        },
+                    ],
+                },
+            })
+            expect(sent[0].sessionId).toBeUndefined()
+            await dialog.getByRole("button", { name: "Send another" }).click()
+            await expect(dialog.locator("#feedback-text")).toHaveValue("")
+        })
+
+        test("can be about another saved chat or none, and keeps its draft over a look at another tab", async ({
+            page,
+        }) => {
+            await answerChats(page)
+            const sent = await reportRoute(page, true)
+            await sendMessage(page, "Alpha chat")
+            await expect(page.getByText("Answer 1")).toBeVisible()
+            await page.locator('[data-testid="new-chat-button"]').click()
+            await sendMessage(page, "Beta chat")
+            await expect(page.getByText("Answer 2")).toBeVisible()
+            await openSettingsTab(page, "feedback")
+
+            const dialog = page.locator('[role="dialog"]')
+            const chat = dialog.locator("#feedback-chat")
+            await dialog.locator("#feedback-text").fill("The arrows overlap")
+            await chat.click()
+            await page.getByRole("option", { name: /Alpha chat/ }).click()
+            await dialog.getByTestId("settings-tab-about").click()
+            await dialog.getByTestId("settings-tab-feedback").click()
+            await expect(dialog.locator("#feedback-text")).toHaveValue(
+                "The arrows overlap",
+            )
+            await expect(chat).toContainText("Alpha chat")
+            await dialog.getByTestId("feedback-send").click()
+            await expect(dialog.getByTestId("feedback-sent")).toBeVisible()
+            expect(sent[0]).toMatchObject({
+                kind: "feedback",
+                code: "problem",
+                note: "The arrows overlap",
+                // The chat as it was saved, not the one on screen
+                chat: {
+                    title: "Alpha chat",
+                    messages: [
+                        { role: "user", text: "Alpha chat" },
+                        { role: "assistant", text: "Answer 1" },
+                    ],
+                },
+            })
+
+            // No chat at all
+            await dialog.getByRole("button", { name: "Send another" }).click()
+            await dialog.locator("#feedback-text").fill("Just an idea")
+            await chat.click()
+            await page.getByRole("option", { name: "None" }).click()
+            await dialog.getByTestId("feedback-send").click()
+            await expect(dialog.getByTestId("feedback-sent")).toBeVisible()
+            expect(sent[1].note).toBe("Just an idea")
+            expect(sent[1].chat).toBeUndefined()
+        })
+
+        test("opens a GitHub issue on a server that keeps no reports", async ({
+            page,
+        }) => {
+            const sent = await reportRoute(page, false)
+            await page.evaluate(() => {
+                window.open = (url) => {
+                    document.title = String(url)
+                    return null
+                }
+            })
+            await openSettingsTab(page, "feedback")
+
+            const dialog = page.locator('[role="dialog"]')
+            await expect(
+                dialog.getByText("This server does not collect feedback."),
+            ).toBeVisible()
+            await expect(dialog.locator("#feedback-contact")).toHaveCount(0)
+            await expect(dialog.locator("#feedback-chat")).toHaveCount(0)
+            await dialog.locator("#feedback-text").fill("The arrows overlap")
+            await dialog.getByTestId("feedback-github").click()
+
+            const url = new URL(await page.title())
+            expect(url.href).toContain(
+                "github.com/DayuanJiang/next-ai-draw-io/issues/new",
+            )
+            expect(url.searchParams.get("body")).toContain("The arrows overlap")
+            expect(sent).toHaveLength(0)
+        })
     })
 })

@@ -113,6 +113,74 @@ describe("/api/log-client-error", () => {
         })
     })
 
+    it("keeps feedback with the chat it is about", async () => {
+        const chat = {
+            title: "Draw a box",
+            messages: [
+                { role: "user", text: "Draw a box" },
+                {
+                    role: "assistant",
+                    text: "Here it is.",
+                    tools: ["display_diagram"],
+                    traceId: "trace-1",
+                },
+            ],
+            diagramXml: "<mxfile/>",
+        }
+        await POST(
+            post({
+                kind: "feedback",
+                message: "",
+                note: "Transparent PNG export, please",
+                code: "idea",
+                contact: "user@example.com",
+                chat,
+            }),
+        )
+        expect(sentTrace()).toMatchObject({
+            name: "user-report",
+            userId: "anonymous",
+            input: {
+                note: "Transparent PNG export, please",
+                message: "",
+                chat,
+            },
+            metadata: {
+                kind: "feedback",
+                code: "idea",
+                contact: "user@example.com",
+            },
+            tags: ["feedback", "idea"],
+        })
+    })
+
+    it("keeps feedback about no chat without a user id", async () => {
+        await POST(
+            post({ kind: "feedback", message: "", note: "hi", code: "other" }),
+        )
+        const trace = sentTrace()
+        expect(trace.input).toEqual({ note: "hi", message: "" })
+        expect(trace.userId).toBeUndefined()
+    })
+
+    it("refuses a chat larger than the page sends", async () => {
+        const res = await POST(
+            post({
+                kind: "feedback",
+                message: "",
+                note: "hi",
+                chat: {
+                    messages: Array.from({ length: 41 }, () => ({
+                        role: "user",
+                        text: "x",
+                    })),
+                },
+            }),
+        )
+        expect(res.status).toBe(400)
+        expect(batch).not.toHaveBeenCalled()
+    })
+
     it("fails when Langfuse rejects the event", async () => {
         batch.mockResolvedValueOnce({
             successes: [],

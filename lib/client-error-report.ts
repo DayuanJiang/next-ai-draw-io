@@ -6,9 +6,16 @@ import { useUiStore } from "@/stores/ui-store"
 
 /**
  * Where a front-end error was seen: the crash page, an error nothing
- * caught, an error toast, or an error card in the chat
+ * caught, an error toast, or an error card in the chat. "feedback" is a
+ * message the user wrote in Settings: its text is the note, its type
+ * (problem, idea, other) the code, and there is no error.
  */
-export type ErrorKind = "crash" | "uncaught" | "toast" | "chat-error"
+export type ErrorKind =
+    | "crash"
+    | "uncaught"
+    | "toast"
+    | "chat-error"
+    | "feedback"
 
 export interface ErrorReport {
     kind: ErrorKind
@@ -21,6 +28,10 @@ export interface ErrorReport {
      * "network") and the model the request went to */
     code?: string
     model?: string
+    /** Where to answer a feedback message, when the user gave it */
+    contact?: string
+    /** The chat a feedback message is about, when the user chose one */
+    chat?: FeedbackChat
     /** The user's last actions when it happened (else those of now) */
     actions?: string[]
     /** How far a failed chat request got */
@@ -32,6 +43,11 @@ const ISSUES_URL = "https://github.com/DayuanJiang/next-ai-draw-io/issues/new"
 // Errors recorded without the user asking, per page load, and how much of
 // each message
 const MAX_AUTOMATIC = 5
+// How much of a chat goes with feedback about it: its latest messages, the
+// start of each one's text, and the diagram
+const MAX_CHAT_MESSAGES = 40
+const MAX_CHAT_TEXT = 4000
+const MAX_CHAT_XML = 200_000
 const MAX_AUTOMATIC_MESSAGE = 500
 // A stack line naming a file, line and column
 const FRAME = /:\d+:\d+\)?\s*$/
@@ -42,6 +58,64 @@ const CHUNK_RELOAD_KEY = "next-ai-draw-io-chunk-reload"
 // on it (one to two minutes are common), and the page asks for it twice,
 // with its script tag and then with the chunk loader.
 const CHUNK_RELOAD_PAUSE_MS = 15 * 60_000
+
+/** A chat as it goes with feedback */
+export interface FeedbackChat {
+    title?: string
+    messages: {
+        role: string
+        text: string
+        /** The tools the answer called, by name */
+        tools?: string[]
+        /** The answer's trace on a server that keeps traces */
+        traceId?: string
+    }[]
+    diagramXml?: string
+}
+
+/**
+ * What the maintainers get of a chat: each message's text and the names of
+ * the tools it called (no attachments, no tool inputs), and the diagram
+ * as it is now
+ */
+export function chatForFeedback(chat: {
+    title?: string | null
+    messages: readonly {
+        role: string
+        parts: readonly { type: string }[]
+        metadata?: unknown
+    }[]
+    diagramXml?: string
+}): FeedbackChat {
+    const messages = chat.messages
+        .map((message) => {
+            const text = message.parts
+                .flatMap((part) =>
+                    part.type === "text"
+                        ? String((part as { text?: unknown }).text ?? "")
+                        : [],
+                )
+                .join("\n")
+                .slice(0, MAX_CHAT_TEXT)
+            const tools = message.parts.flatMap((part) =>
+                part.type.startsWith("tool-") ? part.type.slice(5) : [],
+            )
+            const traceId = (message.metadata as { traceId?: unknown } | null)
+                ?.traceId
+            return {
+                role: message.role,
+                text,
+                ...(tools.length > 0 && { tools }),
+                ...(typeof traceId === "string" && { traceId }),
+            }
+        })
+        .filter((message) => message.text || message.tools)
+    return {
+        title: chat.title?.slice(0, 200) || undefined,
+        messages: messages.slice(-MAX_CHAT_MESSAGES),
+        diagramXml: chat.diagramXml?.slice(0, MAX_CHAT_XML) || undefined,
+    }
+}
 
 let enabled: Promise<boolean> | undefined
 const recorded = new Set<string>()
@@ -61,8 +135,10 @@ export async function sendErrorReport(report: ErrorReport): Promise<boolean> {
         const res = await fetch(getApiEndpoint(ENDPOINT), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            // Still sent when the user reloads right after a crash
-            keepalive: true,
+            // Still sent when the user reloads right after a crash. Not for
+            // feedback: such a request may carry 64 KB at most, and a chat
+            // with its diagram is larger
+            keepalive: report.kind !== "feedback",
             body: JSON.stringify({
                 kind: report.kind,
                 message: report.message.slice(0, 2000),
@@ -70,11 +146,16 @@ export async function sendErrorReport(report: ErrorReport): Promise<boolean> {
                 note: report.note?.slice(0, 2000),
                 code: report.code?.slice(0, 100),
                 model: report.model?.slice(0, 200),
+                contact: report.contact?.slice(0, 200),
                 actions: report.actions ?? recentActions(),
                 request: report.request,
                 page: location.pathname.slice(0, 500),
                 version: process.env.APP_VERSION,
-                sessionId: chatSessionId(),
+                // Feedback carries the chat the user chose (or none), so it
+                // is not put next to the chat on screen
+                chat: report.chat,
+                sessionId:
+                    report.kind === "feedback" ? undefined : chatSessionId(),
             }),
         })
         const data = await res.json()
@@ -176,6 +257,25 @@ export function githubIssueUrl(report: ErrorReport): string {
     const body = build(note, message)
     const title = `Error: ${Array.from(report.message.split("\n")[0]).slice(0, 80).join("")}`
     return `${ISSUES_URL}?${new URLSearchParams({ title, body })}`
+}
+
+/** A new GitHub issue with a feedback message filled in, for servers that
+ * do not keep reports */
+export function feedbackIssueUrl(type: string, text: string): string {
+    const build = (text: string) =>
+        [
+            text,
+            "",
+            `Version: ${process.env.APP_VERSION ?? "unknown"}${window.electronAPI?.isElectron ? " (desktop app)" : ""}`,
+            `Browser: ${navigator.userAgent}`,
+        ].join("\n")
+    // GitHub refuses very long addresses
+    let body = text.trim()
+    while (encodeURIComponent(build(body)).length > 6000) {
+        body = shorten(body, 0.8)
+    }
+    const title = `[Feedback: ${type}] `
+    return `${ISSUES_URL}?${new URLSearchParams({ title, body: build(body) })}`
 }
 
 /**

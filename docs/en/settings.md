@@ -1,6 +1,6 @@
 # Settings
 
-Open Settings from the chat panel. It has four tabs: General, Drawing, Models and About.
+Open Settings from the chat panel. It has five tabs: General, Drawing, Models, Feedback and About.
 
 ## General
 
@@ -35,6 +35,12 @@ Then pick the model in the chat's model picker. API keys stay in this browser on
 A model needs tool calls to draw. A model that models.dev lists without tool call support is marked "no tool calls".
 
 When you host the app yourself, you can also set up models for everyone with environment variables: see [AI providers](./ai-providers.md).
+
+## Feedback
+
+Write to the maintainers: a problem, an idea or anything else. You can leave an email address or GitHub name for a reply. Under Chat, choose the chat your feedback is about, the current one or a saved one: its messages and diagram are sent with your feedback. Choose None to send the feedback alone. The app's version, your browser and the names of your last few actions go with it.
+
+On a server that does not collect feedback, such as the desktop app and most self-hosted ones, the button opens a new GitHub issue with your text filled in.
 
 ## About
 
