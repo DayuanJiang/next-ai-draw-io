@@ -9,6 +9,7 @@ vi.mock("@/lib/ssrf-protection", async (importOriginal) => ({
 }))
 
 import { POST as chat } from "@/app/api/chat/route"
+import { buildChatHeaders, readChatHeader } from "@/lib/chat-request"
 
 const ENV = [
     "AI_PROVIDER",
@@ -299,6 +300,80 @@ const firstMessage = (headers: Record<string, string> = {}) =>
             }),
         }),
     )
+
+describe("chat provider headers", () => {
+    async function sentModel(headers: Record<string, string>) {
+        const sent: Array<{ url: string; model: string }> = []
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async (url: string, init?: RequestInit) => {
+                sent.push({ url, model: JSON.parse(String(init?.body)).model })
+                return new Response('{"error":{"message":"x"}}', {
+                    status: 400,
+                    headers: { "Content-Type": "application/json" },
+                })
+            }),
+        )
+        await (await firstMessage(headers)).text()
+        return sent
+    }
+
+    it.each([
+        [
+            "https://provider.example/代理/%2F/v1",
+            "model",
+            "%E4%BB%A3%E7%90%86/%2F",
+        ],
+        ["https://provider.example/local/v1", "本地模型", "local"],
+    ])(
+        "preserves %s and model %s through fetch headers",
+        async (baseUrl, model, path) => {
+            const headers = buildChatHeaders(
+                {
+                    accessCode: "",
+                    aiProvider: "openai",
+                    aiBaseUrl: baseUrl,
+                    aiApiKey: "user-key",
+                    aiModel: model,
+                    awsAccessKeyId: "",
+                    awsSecretAccessKey: "",
+                    awsRegion: "",
+                    awsSessionToken: "",
+                    selectedModelId: "",
+                    vertexApiKey: "",
+                    providerId: "",
+                    thinkingEnabled: "",
+                },
+                { minimalStyle: false, maxOutputTokens: "" },
+            )
+            const sent = await sentModel(headers)
+            expect(sent).toHaveLength(1)
+            expect(new URL(sent[0].url).pathname).toMatch(`/${path}/v1/`)
+            expect(sent[0].model).toBe(model)
+        },
+    )
+
+    it("does not decode percent sequences in legacy ASCII headers", async () => {
+        const sent = await sentModel({
+            "x-ai-provider": "openai",
+            "x-ai-base-url": "https://provider.example/%E4%BB%A3/%2F/%raw/v1",
+            "x-ai-api-key": "user-key",
+            "x-ai-model": "model%2F",
+        })
+        expect(sent).toHaveLength(1)
+        expect(new URL(sent[0].url).pathname).toMatch("/%E4%BB%A3/%2F/%raw/v1/")
+        expect(sent[0].model).toBe("model%2F")
+    })
+
+    it.each<Record<string, string>>([{}, { "x-ai-model-utf8": "%E4" }])(
+        "ignores missing or malformed UTF-8 headers: %j",
+        (headers) => {
+            expect(
+                readChatHeader(new Headers(headers), "x-ai-model"),
+            ).toBeNull()
+        },
+    )
+})
 
 describe("a request that names no model", () => {
     it("runs on the default of the server's model list when there is no AI_MODEL", async () => {
