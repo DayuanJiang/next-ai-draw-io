@@ -1583,6 +1583,13 @@ test("draw.io starts in the browser's language, as the shell's own texts do", as
             .locator(".geMenubar")
         await expect(menubar.getByText("ファイル")).toBeVisible()
         await expect(menubar.getByText("File")).toHaveCount(0)
+        // A page added in draw.io is named like the server's pages: its own
+        // "ページ-2" stood beside "Page-1"
+        const tabs = page
+            .frameLocator("iframe[title='draw.io']")
+            .locator(".geTabContainer")
+        await tabs.locator('[title="ページを挿入"]').click()
+        await expect(tabs.locator(".geActivePage")).toHaveText(/^Page-\d+$/)
     } finally {
         await context.close()
     }
