@@ -189,6 +189,13 @@ describe("searchTemplates", () => {
         expect(result).toHaveLength(1)
         expect(result[0].id).toBe("3")
     })
+
+    it("ignores whitespace around the query", () => {
+        // The panel searches with what is typed in the box, spaces and all
+        const result = searchTemplates(templates, "  flowchart ")
+        expect(result).toHaveLength(1)
+        expect(result[0].id).toBe("1")
+    })
 })
 
 describe("validateImportData", () => {
