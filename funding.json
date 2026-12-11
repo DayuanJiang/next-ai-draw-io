@@ -1,0 +1,78 @@
+{
+    "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+    "version": "v1.1.1",
+    "entity": {
+        "type": "individual",
+        "role": "owner",
+        "name": "Dayuan Jiang",
+        "email": "jdy.toh@gmail.com",
+        "description": "Software developer based in Tokyo. Creator and maintainer of Next AI Draw.io.",
+        "webpageUrl": {
+            "url": "https://github.com/DayuanJiang"
+        }
+    },
+    "projects": [
+        {
+            "guid": "next-ai-draw-io",
+            "name": "Next AI Draw.io",
+            "description": "Next AI Draw.io lets people draw and edit draw.io diagrams by chatting with an AI. A sentence, a screenshot, a PDF or a source file becomes an architecture diagram, flowchart, sequence diagram or ER diagram on a real draw.io canvas, and the result stays a normal draw.io file that can be edited by hand and exported as .drawio, .png or .svg.\n\nIt ships as a web app, a desktop app for Windows, macOS and Linux, and an MCP server that lets AI agents such as Claude Code, Cursor, Codex and VS Code draw diagrams. It works with 25 model providers, including local models through Ollama, and users can bring their own API key, which stays in the browser.\n\nThe project started in March 2025 and is licensed under Apache-2.0. As of December 2026 the repository has more than 37,000 GitHub stars and 3,800 forks, and the MCP server package is downloaded from npm more than 140,000 times a month. A free online demo runs at https://next-ai-drawio.jiang.jp/.",
+            "webpageUrl": {
+                "url": "https://github.com/DayuanJiang/next-ai-draw-io"
+            },
+            "repositoryUrl": {
+                "url": "https://github.com/DayuanJiang/next-ai-draw-io"
+            },
+            "licenses": ["spdx:Apache-2.0"],
+            "tags": [
+                "diagrams",
+                "drawio",
+                "ai",
+                "llm",
+                "mcp",
+                "developer-tools",
+                "productivity",
+                "visualization",
+                "typescript",
+                "desktop-app"
+            ]
+        }
+    ],
+    "funding": {
+        "channels": [
+            {
+                "guid": "github-sponsors",
+                "type": "payment-provider",
+                "address": "https://github.com/sponsors/DayuanJiang",
+                "description": "GitHub Sponsors, one-time or monthly."
+            },
+            {
+                "guid": "bank",
+                "type": "bank",
+                "address": "",
+                "description": "Bank transfer to an account in Japan. Details on request by email."
+            }
+        ],
+        "plans": [
+            {
+                "guid": "maintenance",
+                "status": "active",
+                "name": "Maintenance and free demo",
+                "description": "Covers part of the maintainer's time for issue triage, code review and releases of the web app, desktop app and MCP server, and the hosting and model API costs of the free online demo.",
+                "amount": 10000,
+                "currency": "USD",
+                "frequency": "yearly",
+                "channels": ["github-sponsors", "bank"]
+            },
+            {
+                "guid": "supporter",
+                "status": "active",
+                "name": "Supporter",
+                "description": "Any amount helps keep the free online demo running.",
+                "amount": 0,
+                "currency": "USD",
+                "frequency": "monthly",
+                "channels": ["github-sponsors"]
+            }
+        ]
+    }
+}
