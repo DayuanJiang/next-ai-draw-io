@@ -14,7 +14,12 @@ export function buildChatHeaders(
         "x-access-code": config.accessCode,
     }
     const set = (name: string, value: string | undefined) => {
-        if (value) headers[name] = value
+        if (!value) return
+        if (/[^\p{ASCII}]/u.test(value)) {
+            headers[`${name}-utf8`] = encodeURIComponent(value)
+        } else {
+            headers[name] = value
+        }
     }
     if (config.aiProvider) {
         set("x-ai-provider", config.aiProvider)
@@ -35,4 +40,18 @@ export function buildChatHeaders(
     if (options.minimalStyle) headers["x-minimal-style"] = "true"
     set("x-max-output-tokens", options.maxOutputTokens)
     return headers
+}
+
+/** Read legacy values verbatim; only the explicit UTF-8 header is decoded. */
+export function readChatHeader(headers: Headers, name: string): string | null {
+    const plain = headers.get(name)
+    if (plain !== null) return plain
+
+    const encoded = headers.get(`${name}-utf8`)
+    if (!encoded) return null
+    try {
+        return decodeURIComponent(encoded)
+    } catch {
+        return null
+    }
 }
