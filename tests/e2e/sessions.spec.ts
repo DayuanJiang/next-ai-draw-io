@@ -192,6 +192,48 @@ test.describe("Saved chats", () => {
         await expect(page.locator('[data-testid="lobby-hero"]')).toBeVisible()
     })
 
+    test("a new chat that keeps the diagram keeps it on the canvas", async ({
+        page,
+    }) => {
+        const bodies: unknown[] = []
+        await page.route("**/api/chat", (route) => {
+            bodies.push(route.request().postDataJSON())
+            return route.fulfill({
+                status: 200,
+                contentType: "text/event-stream",
+                body: createTextOnlyResponse("Seen."),
+            })
+        })
+        await openApp(page)
+        await storeChat(page, savedChat("one", 1000, ["Alpha"]))
+        await openChat(page, "one", "Alpha")
+        await page.locator('[data-testid="session-title"]').click()
+        await page.locator('[data-testid="new-chat-keep-diagram"]').click()
+        await expect(page).not.toHaveURL(/session=/)
+        // The effect that follows session changes and the autosave have run
+        await page.waitForTimeout(1500)
+        await expect(
+            getIframeContent(page).getByText("Alpha", { exact: true }),
+        ).toBeVisible()
+        await expect(page.locator('[data-testid="lobby-hero"]')).toBeHidden()
+        expect((await storedChats(page)).one.messages).toHaveLength(2)
+        // The new chat sends the kept diagram with its first message, and
+        // nothing of the old conversation ("Alpha" is in its messages too)
+        await sendMessage(page, "hi")
+        await expect(page.getByText("Seen.")).toBeVisible()
+        const sent = (bodies[0] as { messages: any[] }).messages
+        expect(sent).toHaveLength(1)
+        expect(sent[0].metadata.diagram.xml).toContain('value="Alpha"')
+        // It is saved as a chat of its own; the old one stays as it was
+        await expect
+            .poll(async () => Object.keys(await storedChats(page)).length)
+            .toBe(2)
+        const chats = await storedChats(page)
+        expect(chats.one.messages).toHaveLength(2)
+        const kept = Object.values(chats).find((c: any) => c.id !== "one")
+        expect((kept as any).diagramXml).toContain('value="Alpha"')
+    })
+
     test("an edit after a reload gets the named style that the chat's drawing defined", async ({
         page,
     }) => {

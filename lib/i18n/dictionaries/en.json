@@ -10,6 +10,7 @@
     },
     "nav": {
         "newChat": "New diagram",
+        "newChatKeepDiagram": "New chat, keep diagram",
         "settings": "Settings",
         "docs": "Docs",
         "hidePanel": "Hide chat panel",
