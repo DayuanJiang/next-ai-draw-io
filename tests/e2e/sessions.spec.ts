@@ -217,10 +217,21 @@ test.describe("Saved chats", () => {
         ).toBeVisible()
         await expect(page.locator('[data-testid="lobby-hero"]')).toBeHidden()
         expect((await storedChats(page)).one.messages).toHaveLength(2)
-        // The new chat sends the kept diagram with its first message
+        // The new chat sends the kept diagram with its first message, and
+        // nothing of the old conversation ("Alpha" is in its messages too)
         await sendMessage(page, "hi")
         await expect(page.getByText("Seen.")).toBeVisible()
-        expect(JSON.stringify(bodies[0])).toContain("Alpha")
+        const sent = (bodies[0] as { messages: any[] }).messages
+        expect(sent).toHaveLength(1)
+        expect(sent[0].metadata.diagram.xml).toContain('value="Alpha"')
+        // It is saved as a chat of its own; the old one stays as it was
+        await expect
+            .poll(async () => Object.keys(await storedChats(page)).length)
+            .toBe(2)
+        const chats = await storedChats(page)
+        expect(chats.one.messages).toHaveLength(2)
+        const kept = Object.values(chats).find((c: any) => c.id !== "one")
+        expect((kept as any).diagramXml).toContain('value="Alpha"')
     })
 
     test("an edit after a reload gets the named style that the chat's drawing defined", async ({
