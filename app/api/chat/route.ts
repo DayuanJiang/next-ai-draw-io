@@ -33,6 +33,7 @@ import {
     withoutOldAttachments,
 } from "@/lib/chat-helpers"
 import { addReplyUsage, type ChatUIMessage } from "@/lib/chat-message"
+import { readChatHeader } from "@/lib/chat-request"
 import { chatTools } from "@/lib/chat-tools"
 import { withDeprecatedParamsFallback } from "@/lib/deprecated-params"
 import { diagramOf } from "@/lib/diagram-context"
@@ -198,9 +199,12 @@ async function handleChatRequest(req: Request): Promise<Response> {
     // === FILE VALIDATION END ===
 
     // Read client AI provider overrides from headers
-    const provider = req.headers.get("x-ai-provider")
-    let baseUrl = req.headers.get("x-ai-base-url")
-    let selectedModelId = req.headers.get("x-selected-model-id")
+    const chatHeader = (name: string) => readChatHeader(req.headers, name)
+    const provider = chatHeader("x-ai-provider")
+    const requestedBaseUrl = chatHeader("x-ai-base-url")
+    const requestedModelId = chatHeader("x-ai-model")
+    let baseUrl = requestedBaseUrl
+    let selectedModelId = chatHeader("x-selected-model-id")
     // A request that names no model runs on AI_MODEL. A server without one
     // runs it on the default of its model list, the model a page selects
     // once it has the list: a first message can be sent before that. A
@@ -208,7 +212,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
     if (
         !selectedModelId &&
         !provider &&
-        !req.headers.get("x-ai-model") &&
+        !requestedModelId &&
         !process.env.AI_MODEL
     ) {
         const models = await loadFlattenedServerModels()
@@ -285,18 +289,18 @@ async function handleChatRequest(req: Request): Promise<Response> {
             provider ||
             (onSiteFunction ? requestedProvider : null),
         baseUrl,
-        apiKey: req.headers.get("x-ai-api-key"),
+        apiKey: chatHeader("x-ai-api-key"),
         // A server model runs the model it was configured with, whatever the header says
-        modelId: serverModel?.modelId || req.headers.get("x-ai-model"),
+        modelId: serverModel?.modelId || requestedModelId,
         // AWS Bedrock credentials
-        awsAccessKeyId: req.headers.get("x-aws-access-key-id"),
-        awsSecretAccessKey: req.headers.get("x-aws-secret-access-key"),
-        awsRegion: req.headers.get("x-aws-region"),
-        awsSessionToken: req.headers.get("x-aws-session-token"),
+        awsAccessKeyId: chatHeader("x-aws-access-key-id"),
+        awsSecretAccessKey: chatHeader("x-aws-secret-access-key"),
+        awsRegion: chatHeader("x-aws-region"),
+        awsSessionToken: chatHeader("x-aws-session-token"),
         // Server model custom env var names
         ...serverModelConfig,
         // Vertex AI credentials (Express Mode)
-        vertexApiKey: req.headers.get("x-vertex-api-key"),
+        vertexApiKey: chatHeader("x-vertex-api-key"),
         // Pass cookies for EdgeOne Pages authentication, and the access code,
         // which the EdgeOne function checks too
         ...(onSiteFunction && {
@@ -331,9 +335,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
         resolvedProvider,
         clientOverrides,
     )
-    const clientBaseUrl = normalizeBaseUrl(
-        req.headers.get("x-ai-base-url") ?? "",
-    )
+    const clientBaseUrl = normalizeBaseUrl(requestedBaseUrl ?? "")
     const onServerEndpoint = await usesServerEndpoint(
         resolvedProvider,
         clientBaseUrl,
@@ -418,7 +420,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
     // desktop app every key is the user's); on the server's keys or own
     // endpoints it can only lower it
     const maxOutputTokens = resolveMaxOutputTokens(
-        req.headers.get("x-max-output-tokens"),
+        chatHeader("x-max-output-tokens"),
         onServerCredentials || onServerEndpoint,
     )
     console.log(`[maxOutputTokens] ${maxOutputTokens}`)
@@ -426,7 +428,7 @@ async function handleChatRequest(req: Request): Promise<Response> {
     // The model's thinking switch from the user's settings, on their own key
     // and endpoint only, like the output budget: on the server's, the
     // server's settings decide what it pays for
-    const thinking = req.headers.get("x-ai-thinking-enabled")
+    const thinking = chatHeader("x-ai-thinking-enabled")
     const options =
         onServerCredentials || onServerEndpoint
             ? serverThinkingDefaults(providerOptions, resolvedProvider, modelId)
