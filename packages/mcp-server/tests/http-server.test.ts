@@ -831,7 +831,7 @@ describe("preview page", () => {
         try {
             const res = await request("/?mcp=mcp-test-embed")
             expect(res.headers["content-security-policy"]).toBe(
-                "frame-ancestors 'self' localhost:* 127.0.0.1:*",
+                "frame-ancestors 'self' localhost:* 127.0.0.1:* dsh-app://app",
             )
         } finally {
             delete process.env.DRAWIO_ALLOW_EMBED

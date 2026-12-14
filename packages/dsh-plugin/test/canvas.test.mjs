@@ -147,7 +147,11 @@ test("opens and focuses each session's canvas, and disposes only its own tabs", 
         ["a", canvasA],
         ["b", canvasB],
     ])
-    const location = { hostname: "127.0.0.1", origin: "http://127.0.0.1:49797" }
+    const location = {
+        protocol: "https:",
+        hostname: "127.0.0.1",
+        origin: "http://127.0.0.1:49797",
+    }
     const actions = []
     const disposers = []
     const components = new Map()
@@ -289,10 +293,26 @@ test("opens and focuses each session's canvas, and disposes only its own tabs", 
     commit("a")
     assert.equal(canvas("a").children[0], "localOnly")
     assert.equal(actions.length, 3)
+
+    // DSH Desktop serves the page from dsh-app://app rather than a loopback
+    // host; the app origin can embed the loopback preview, another dsh-app
+    // host cannot.
+    location.protocol = "dsh-app:"
+    location.hostname = "app"
+    location.origin = "dsh-app://app"
+    canvasA.set({ seq: 22, url: first, reveal: true })
+    commit("a")
+    assert.equal(canvas("a").props.src, first)
+    assert.equal(actions.length, 4)
+    location.hostname = "other"
+    assert.equal(canvas("a").children[0], "localOnly")
+    location.hostname = "app"
+
     for (const dispose of disposers.reverse()) dispose()
     assert.deepEqual(actions, [
         "open a",
         "open b",
+        "reveal a",
         "reveal a",
         "close a",
         "close b",
