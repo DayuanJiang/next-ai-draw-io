@@ -26,6 +26,8 @@ OPENAI_BASE_URL=https://your-custom-endpoint/v1
 
 LM Studio and other local OpenAI-compatible servers work the same way. Set the base URL to `http://localhost:1234/v1` (LM Studio's default port) and use any non-empty API key, such as `lm-studio`. This works with the environment variables above and in the Models tab of Settings.
 
+For [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) on Apple Silicon Macs, run `rapid-mlx serve qwen3.5-4b-4bit` and use `http://localhost:8000/v1` with the model ID that `http://localhost:8000/v1/models` lists.
+
 ### Anthropic
 
 ```bash
