@@ -26,6 +26,8 @@ OPENAI_BASE_URL=https://your-custom-endpoint/v1
 
 LM Studio などのローカルな OpenAI 互換サーバーも同じ方法で使えます。ベース URL を `http://localhost:1234/v1`（LM Studio の既定ポート）に設定し、API キーには `lm-studio` など空でない任意の値を入力してください。上の環境変数でも、設定の「モデル」タブでも設定できます。
 
+Apple Silicon Mac で [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) を使う場合は、`rapid-mlx serve qwen3.5-4b-4bit` を実行し、ベース URL に `http://localhost:8000/v1`、モデル ID に `http://localhost:8000/v1/models` が返す値を設定してください。
+
 ### Anthropic
 
 ```bash
