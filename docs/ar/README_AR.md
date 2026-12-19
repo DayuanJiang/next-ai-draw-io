@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/66b9f12f-219f-4d62-acc0-0725e6850eec
 
 صِف مخططًا في جملة واحدة، فيرسمه الذكاء الاصطناعي على لوحة draw.io حقيقية. عدّله بيدك كأي ملف draw.io، أو حدّد بضعة أشكال وأخبر الذكاء الاصطناعي بما تريد تغييره. كل تغيير يجريه الذكاء الاصطناعي نسخة يمكنك مقارنتها أو استعادتها أو التراجع عنها، وتُصدَّر النتيجة بصيغة `.drawio` أو `.png` أو `.svg`.
 
-يتوفر تطبيقَ ويب، وتطبيقَ سطح مكتب لأنظمة Windows وmacOS وLinux، وخادمَ MCP لوكلاء الذكاء الاصطناعي (AI agents) مثل Claude Code وCursor وVS Code.
+يتوفر على شكل تطبيق ويب، وتطبيق سطح مكتب لأنظمة Windows وmacOS وLinux، وخادم MCP لوكلاء الذكاء الاصطناعي (AI agents) مثل Claude Code وCursor وVS Code.
 
 ## أبرز الميزات
 
@@ -97,17 +97,17 @@ https://github.com/user-attachments/assets/66b9f12f-219f-4d62-acc0-0725e6850eec
 
 تجد أمثلة أخرى، لكل منها موجّهه ونموذجه، في **[المعرض](https://next-ai-drawio.jiang.jp/en/gallery)**.
 
-## الاستخدام
+## طرق الاستخدام
 
 ### العرض الحي على الإنترنت
 
-افتح [next-ai-drawio.jiang.jp](https://next-ai-drawio.jiang.jp/)، دون أي تثبيت. للعرض حدّ استخدام؛ انقر أيقونة الإعدادات في لوحة المحادثة وأدخل مزوّدك ومفتاح API الخاص بك لرفع هذا الحد. يبقى المفتاح في متصفحك ولا يُرسَل إلى الخادم ليُخزَّن.
+افتح [next-ai-drawio.jiang.jp](https://next-ai-drawio.jiang.jp/)، ولا حاجة إلى تثبيت أي شيء. للعرض حدّ استخدام؛ انقر أيقونة الإعدادات في لوحة المحادثة وأدخل مزوّدك ومفتاح API الخاص بك لرفع هذا الحد. يبقى المفتاح في متصفحك ولا يُرسَل إلى الخادم ليُخزَّن.
 
 ### تطبيق سطح المكتب
 
 نزّل برنامج التثبيت لنظام Windows أو macOS أو Linux من [صفحة الإصدارات](https://github.com/DayuanJiang/next-ai-draw-io/releases).
 
-### داخل وكيل الذكاء الاصطناعي (MCP)
+### داخل وكيل الذكاء الاصطناعي لديك (MCP)
 
 https://github.com/user-attachments/assets/6f53a67b-ab21-4113-9fee-7fb32f9de678
 
@@ -141,10 +141,10 @@ claude mcp add --scope user drawio -- npx @next-ai-drawio/mcp-server@latest
 ثم اطلب من الذكاء الاصطناعي «مخططًا انسيابيًا لمصادقة المستخدم يشمل تسجيل الدخول والتحقق متعدد العوامل (MFA) وإدارة الجلسات»، فيظهر المخطط في متصفحك وهو يُرسَم. يضم خادم MCP معظم ميزات الرسم في تطبيق الويب:
 
 -   قواعد الرسم ومكتبات الأيقونات (AWS وAzure وGCP وKubernetes وغيرها) واللوحة نفسها كما في تطبيق الويب: تُحاط تغييرات الذكاء الاصطناعي بإطار، وضغطة Ctrl+Z واحدة تتراجع عنها، ويقرأ الذكاء الاصطناعي الأشكال التي تحددها
--   أداة لالتقاط الشاشة، فينظر الذكاء الاصطناعي إلى المخطط بعد عرضه ويصلحه
+-   أداة لالتقاط الشاشة، فينظر الذكاء الاصطناعي إلى المخطط كما يظهر فعلًا ويصلحه
 -   سجل النسخ، وعدة صفحات، والتصدير بصيغة `.drawio` أو `.png` أو `.svg` أو `.drawio.svg`، والحفظ التلقائي في `~/.next-ai-drawio/`؛ ومحرر draw.io مضمَّن في الحزمة، لذا تعمل المعاينة دون اتصال بالإنترنت
 
-في [صفحة خادم MCP](https://next-ai-drawio.jiang.jp/en/mcp) تجد طريقة الإعداد لـ Codex وVS Code وCursor وغيرها من العملاء، وكل الأدوات، ومقارنته بخوادم MCP الأخرى الخاصة بـ draw.io.
+في [صفحة خادم MCP](https://next-ai-drawio.jiang.jp/en/mcp) تجد طريقة الإعداد لـ Codex وVS Code وCursor وغيرها من العملاء، وكل أدواته، ومقارنته بخوادم MCP الأخرى الخاصة بـ draw.io.
 
 ### لماذا يتفوق Next AI Draw.io على خادم MCP الرسمي من draw.io
 
@@ -160,7 +160,7 @@ claude mcp add --scope user drawio -- npx @next-ai-drawio/mcp-server@latest
 
 ### مقارنة بالذكاء الاصطناعي المدمج في draw.io
 
-لدى draw.io أداة Generate خاصة به (Arrange > Insert > Generate). تعمل داخل draw.io بنموذج مستضاف مجاني أو بمفتاح API الخاص بك، ويمكنها تغيير مخطط أو صفحة أو جزء محدد ترفقه بمحادثتها. أما Next AI Draw.io فيرسل اللوحة الحالية، بما فيها تعديلاتك اليدوية، مع كل رسالة، ويحوّل كل تغيير يجريه الذكاء الاصطناعي إلى نسخة يمكنك مقارنتها أو استعادتها، ويعمل مع 25 مزوّدًا، منها النماذج المحلية عبر Ollama، على موقع العرض أو في تطبيق سطح المكتب أو على خادمك الخاص.
+لدى draw.io أداة Generate خاصة به (Arrange > Insert > Generate). تعمل داخل draw.io بنموذج مستضاف مجاني أو بمفتاح API الخاص بك، ويمكنها تغيير مخطط أو صفحة أو جزء محدد ترفقه بمحادثتها. أما Next AI Draw.io فيرسل اللوحة الحالية، بما فيها تعديلاتك اليدوية، مع كل رسالة، ويحوّل كل تغيير يجريه الذكاء الاصطناعي إلى نسخة يمكنك مقارنتها أو استعادتها، ويعمل مع 25 مزوّدًا، بما فيها النماذج المحلية عبر Ollama، على موقع العرض أو في تطبيق سطح المكتب أو على خادمك الخاص.
 
 ## الاستضافة الذاتية
 
@@ -181,18 +181,18 @@ npm run dev
 | المنصة | الطريقة |
 | --- | --- |
 | Tencent EdgeOne Pages | [![Deploy to EdgeOne Pages](https://cdnstatic.tencentcs.com/edgeone/pages/deploy.svg)](https://edgeone.ai/pages/new?repository-url=https%3A%2F%2Fgithub.com%2FDayuanJiang%2Fnext-ai-draw-io) والنشر هناك يمنحك أيضًا [حصة يومية مجانية لنماذج DeepSeek](https://pages.edgeone.ai/document/edge-ai) |
-| Vercel | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FDayuanJiang%2Fnext-ai-draw-io) اضبط في لوحة تحكم Vercel متغيرات البيئة نفسها التي في ملف `.env.local` |
+| Vercel | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FDayuanJiang%2Fnext-ai-draw-io) اضبط في لوحة تحكم Vercel متغيرات البيئة نفسها الموجودة في ملف `.env.local` |
 | Cloudflare Workers | [دليل النشر على Cloudflare](../en/cloudflare-deploy.md) (بالإنجليزية) |
 | Docker | [دليل Docker](../en/docker.md) (بالإنجليزية) |
 | دون اتصال أو على شبكة داخلية | [النشر دون اتصال](../en/offline-deployment.md) (بالإنجليزية) |
 
 ### النماذج والمزوّدون
 
-يدعم 25 مزوّدًا: AWS Bedrock (الافتراضي)، وOpenAI، وAnthropic، وGoogle AI، وGoogle Vertex AI، وAzure OpenAI، وOllama، وOpenRouter، وAIHubMix، وDeepSeek، وSiliconFlow، وSGLang، وVercel AI Gateway، وTencent EdgeOne، وByteDance Doubao، وModelScope، وZhipu GLM، وQwen، وQiniu، وKimi، وMiniMax، وNovita، وXiaomi MiMo، وAtlas Cloud، وإعدادًا مسبقًا متوافقًا مع OpenAI لأي عنوان URL آخر (vLLM أو LM Studio أو بوابة). تجد متغيرات البيئة والملاحظات الخاصة بكل مزوّد في [دليل إعداد المزوّدين](../en/ai-providers.md) (بالإنجليزية).
+يدعم المشروع 25 مزوّدًا: AWS Bedrock (الافتراضي)، وOpenAI، وAnthropic، وGoogle AI، وGoogle Vertex AI، وAzure OpenAI، وOllama، وOpenRouter، وAIHubMix، وDeepSeek، وSiliconFlow، وSGLang، وVercel AI Gateway، وTencent EdgeOne، وByteDance Doubao، وModelScope، وZhipu GLM، وQwen، وQiniu، وKimi، وMiniMax، وNovita، وXiaomi MiMo، وAtlas Cloud، وإعدادًا مسبقًا متوافقًا مع OpenAI لأي عنوان URL آخر (vLLM أو LM Studio أو بوابة). تجد متغيرات البيئة والملاحظات الخاصة بكل مزوّد في [دليل إعداد المزوّدين](../en/ai-providers.md) (بالإنجليزية).
 
 **أي نموذج تختار**: المهمة إنتاج نص طويل بصيغة صارمة (draw.io XML)، فاختر نموذجًا قويًا؛ فالنماذج الصغيرة تميل إلى إنتاج مخططات معطوبة.
 
-**عدة نماذج ولوحة الإدارة**: اكتب عدة معرّفات نماذج في `AI_MODEL` مفصولة بفواصل، أو اضبط نماذج من عدة مزوّدين عبر متغير البيئة `AI_MODELS_CONFIG` أو ملف `ai-models.json`، فيستطيع كل مستخدم استعمالها دون مفتاح خاص به. اضبط `ADMIN_PASSWORD` وافتح `/admin` لإدارة النماذج ورموز الدخول ومفاتيح تفعيل الميزات وقابلية المراقبة (observability) والحصص من صفحة ويب؛ راجع [دليل لوحة الإدارة](../en/admin-panel.md) (بالإنجليزية).
+**عدة نماذج ولوحة الإدارة**: اكتب عدة معرّفات نماذج في `AI_MODEL` مفصولة بفواصل، أو اضبط نماذج من عدة مزوّدين عبر متغير البيئة `AI_MODELS_CONFIG` أو ملف `ai-models.json`، فيستطيع كل مستخدم استعمالها دون مفتاح خاص به. اضبط `ADMIN_PASSWORD` وافتح `/admin` لإدارة النماذج ورموز الوصول ومفاتيح تفعيل الميزات وقابلية المراقبة (observability) والحصص من صفحة ويب؛ راجع [دليل لوحة الإدارة](../en/admin-panel.md) (بالإنجليزية).
 
 ## الدعم
 
