@@ -4,7 +4,7 @@
 
 **和 AI 对话，画出并修改 draw.io 图表。**
 
-[English](../../README.md) | 中文 | [日本語](../ja/README_JA.md)
+[English](../../README.md) | 中文 | [日本語](../ja/README_JA.md) | [العربية](../ar/README_AR.md)
 
 [![TrendShift](https://trendshift.io/api/badge/repositories/15449)](https://next-ai-drawio.jiang.jp/)
 

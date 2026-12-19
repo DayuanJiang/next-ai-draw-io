@@ -4,7 +4,7 @@
 
 **AI とチャットしながら draw.io のダイアグラムを描き、直す。**
 
-[English](../../README.md) | [中文](../cn/README_CN.md) | 日本語
+[English](../../README.md) | [中文](../cn/README_CN.md) | 日本語 | [العربية](../ar/README_AR.md)
 
 [![TrendShift](https://trendshift.io/api/badge/repositories/15449)](https://next-ai-drawio.jiang.jp/)
 

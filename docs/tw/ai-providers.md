@@ -542,4 +542,4 @@ TEMPERATURE=0  # 輸出更具確定性（推薦用於圖表）
 3. 在 `docs/en`、`docs/cn`、`docs/tw` 和 `docs/ja` 的本頁裡各加一節說明。
 4. 把它加進 `tests/unit/provider-matrix.test.ts` 開頭的兩個清單（`MATRIX_PROVIDERS` 和 `MATRIX_MODEL_IDS`）。然後用 `npx vitest run tests/unit/provider-matrix.test.ts -u` 重新產生行為快照。新增的行都屬於這家服務商，現有的行不能變。
 5. 也把它加進 `tests/unit/providers.test.ts`。這個檔案寫明了選擇器的分組，以及會改變伺服器端行為的服務商集合（自動偵測、只接受一則 system 訊息）。
-6. 更新三份 README 裡的服務商數量，以及本頁的 `AI_PROVIDER` 可選值清單。
+6. 更新四份 README 裡的服務商數量，以及本頁的 `AI_PROVIDER` 可選值清單。

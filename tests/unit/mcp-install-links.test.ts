@@ -26,6 +26,7 @@ describe("one-click MCP install links", () => {
             "README.md",
             "docs/cn/README_CN.md",
             "docs/ja/README_JA.md",
+            "docs/ar/README_AR.md",
             "packages/mcp-server/README.md",
         ]) {
             const readme = read(path)
