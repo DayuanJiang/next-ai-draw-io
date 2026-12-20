@@ -8,7 +8,9 @@
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);
-    --font-sans: var(--font-latin), var(--font-cjk), system-ui, sans-serif;
+    --font-sans:
+        var(--font-latin), "System Greek Cyrillic", var(--font-cjk), system-ui,
+        sans-serif;
     --font-mono: var(--font-mono);
     --color-ring: var(--ring);
     --color-input: var(--input);
@@ -99,6 +101,37 @@
         0 1px 2px rgb(20 24 29 / 0.06), 0 18px 48px -12px rgb(20 24 29 / 0.22);
 
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/*
+ * The web font has no Greek or Cyrillic letters, and the CJK fonts below draw
+ * them as wide as a Han character ("п р и в е т"). This family is a system
+ * font limited to those two scripts: it sits before the CJK fonts in
+ * --font-sans, and every other character (Han, kana, fullwidth symbols) still
+ * falls through to them.
+ */
+@font-face {
+    font-family: "System Greek Cyrillic";
+    font-weight: 100 500;
+    src:
+        local("Helvetica Neue"), local("Segoe UI"), local("Roboto"),
+        local("Noto Sans"), local("DejaVu Sans"), local("Liberation Sans"),
+        local("Arial");
+    unicode-range:
+        U+0370-03FF, U+0400-052F, U+1C80-1C8F, U+1F00-1FFF, U+2DE0-2DFF,
+        U+A640-A69F;
+}
+@font-face {
+    font-family: "System Greek Cyrillic";
+    font-weight: 600 900;
+    src:
+        local("Helvetica Neue Bold"), local("Segoe UI Bold"),
+        local("Roboto Bold"), local("Noto Sans Bold"),
+        local("DejaVu Sans Bold"), local("Liberation Sans Bold"),
+        local("Arial Bold");
+    unicode-range:
+        U+0370-03FF, U+0400-052F, U+1C80-1C8F, U+1F00-1FFF, U+2DE0-2DFF,
+        U+A640-A69F;
 }
 
 /*
