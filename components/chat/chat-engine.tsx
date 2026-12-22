@@ -55,6 +55,7 @@ import {
     diagramForMessage,
 } from "@/lib/diagram-context"
 import { diffDiagrams, isSameDocument } from "@/lib/diagram-diff"
+import { diagramFileName, diagramFromHash } from "@/lib/diagram-hash"
 import { pageModelXml, placeOnPage } from "@/lib/diagram-pages"
 import { EMPTY_DRAWIO_DOCUMENT } from "@/lib/drawio/drawio-config"
 import { clearHighlights } from "@/lib/drawio/editor-bridge"
@@ -2513,6 +2514,33 @@ export function ChatEngineProvider({
         const proceed = () => whileLeaving(open)
         if (await saveBeforeLeaving(proceed)) open()
     }
+
+    // A diagram in the address (#R…, from the personal AI agent's "open in
+    // wez AI 畫圖") opens like a file, then leaves the address so a reload
+    // does not open it again.
+    const openDiagramFileRef = useRef(openDiagramFile)
+    openDiagramFileRef.current = openDiagramFile
+    useEffect(() => {
+        if (!isDrawioReady || !window.location.hash.startsWith("#R")) return
+        const hash = window.location.hash
+        window.history.replaceState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${window.location.search}`,
+        )
+        diagramFromHash(hash).then((xml) => {
+            if (!xml) {
+                toast.error(
+                    formatMessage(dict.errors.notADiagramFile, { name: "URL" }),
+                )
+                return
+            }
+            const file = new File([xml], diagramFileName(xml), {
+                type: "application/xml",
+            })
+            void openDiagramFileRef.current(file, { keepComposer: true })
+        })
+    }, [isDrawioReady, dict])
 
     const engine: ChatEngine = {
         messages,
