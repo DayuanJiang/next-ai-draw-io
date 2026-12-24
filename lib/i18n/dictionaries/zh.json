@@ -141,6 +141,17 @@
         "feedbackChatNone": "不关联",
         "feedbackChatCurrent": "当前："
     },
+    "drawgen": {
+        "title": "DrawGen",
+        "description": "通过 OpenAI 兼容接口生成图片。配置只保存在当前浏览器中；留空的项会使用服务器环境配置。",
+        "apiKey": "图片 API Key",
+        "apiKeyPlaceholder": "输入图片 API Key",
+        "baseUrl": "图片 API 基础 URL",
+        "model": "图片模型",
+        "generate": "生成图片",
+        "editImage": "结合所附图片生成",
+        "generating": "正在生成图片…"
+    },
     "save": {
         "title": "导出图纸",
         "description": "选择格式和文件名。",

@@ -90,11 +90,16 @@ export interface ChatNotice {
     stopped?: boolean
 }
 
+export interface GeneratedImageData {
+    image: string
+    prompt: string
+}
+
 export type ChatToolName = keyof InferUITools<typeof chatTools>
 
 export type ChatUIMessage = UIMessage<
     ChatMessageMetadata,
-    { notice: ChatNotice },
+    { notice: ChatNotice; "generated-image": GeneratedImageData },
     InferUITools<typeof chatTools>
 >
 
@@ -109,5 +114,21 @@ export function noticeMessage(notice: ChatNotice): ChatUIMessage {
 /** The notice a message carries, if it is one */
 export function noticeOf(message: ChatUIMessage): ChatNotice | undefined {
     const part = message.parts.find((p) => p.type === "data-notice")
+    return part?.data
+}
+
+export function generatedImageMessage(data: GeneratedImageData): ChatUIMessage {
+    return {
+        id: `drawgen-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        role: "assistant",
+        parts: [{ type: "data-generated-image", data }],
+    }
+}
+
+/** The generated image a message carries, if it is one */
+export function generatedImageOf(
+    message: ChatUIMessage,
+): GeneratedImageData | undefined {
+    const part = message.parts.find((p) => p.type === "data-generated-image")
     return part?.data
 }

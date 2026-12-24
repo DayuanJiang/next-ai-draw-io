@@ -9,6 +9,11 @@ export const STORAGE_KEYS = {
     // Multi-model configuration
     modelConfigs: "next-ai-draw-io-model-configs",
 
+    // DrawGen BYOK configuration
+    imageApiKey: "next-ai-draw-io-image-api-key",
+    imageBaseUrl: "next-ai-draw-io-image-base-url",
+    imageModel: "next-ai-draw-io-image-model",
+
     // Appearance
     darkMode: "next-ai-draw-io-dark-mode",
     locale: "next-ai-draw-io-locale",

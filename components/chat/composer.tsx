@@ -1,8 +1,11 @@
 import {
+    AlertCircle,
     ArrowUp,
     BookMarked,
     BookmarkPlus,
     Globe,
+    ImagePlus,
+    Loader2,
     Paperclip,
     Plus,
     Square,
@@ -36,9 +39,12 @@ import {
 import { UrlInputDialog } from "@/components/url-input-dialog"
 import { IconButton } from "@/components/workspace/icon-button"
 import { useDictionary } from "@/hooks/use-dictionary"
+import { getApiEndpoint } from "@/lib/base-path"
+import { generatedImageMessage } from "@/lib/chat-message"
 import { formatMessage } from "@/lib/i18n/utils"
 import { isTextFile } from "@/lib/pdf-utils"
 import { modKey } from "@/lib/platform"
+import { STORAGE_KEYS } from "@/lib/storage"
 import type { FlattenedModel } from "@/lib/types/model-config"
 import { extractUrlContent } from "@/lib/url-utils"
 import { noteAction } from "@/lib/user-actions"
@@ -150,6 +156,51 @@ function MenuItem({
     )
 }
 
+function imageSource(image: string) {
+    const value = image.trim()
+    if (/^(\/\/|https?:\/\/|data:|blob:)/i.test(value)) return value
+    const mediaType = value.startsWith("/9j/")
+        ? "image/jpeg"
+        : value.startsWith("R0lGOD")
+          ? "image/gif"
+          : value.startsWith("UklGR")
+            ? "image/webp"
+            : "image/png"
+    return `data:${mediaType};base64,${value}`
+}
+
+function imageGenerationError(
+    status: number,
+    statusText: string,
+    body: string,
+) {
+    let detail = body.trim()
+    try {
+        const parsed = JSON.parse(body)
+        const error = parsed?.error ?? parsed?.message
+        if (typeof error === "string") detail = error
+        else if (error !== undefined) detail = JSON.stringify(error)
+    } catch {
+        // Keep the provider's plain-text body.
+    }
+    if (detail.length > 1200) detail = `${detail.slice(0, 1200)}…`
+    const statusLabel = [status, statusText].filter(Boolean).join(" ")
+    return detail ? `${statusLabel}: ${detail}` : statusLabel
+}
+
+function fileDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () =>
+            typeof reader.result === "string"
+                ? resolve(reader.result)
+                : reject(new Error("The source image could not be read."))
+        reader.onerror = () =>
+            reject(new Error("The source image could not be read."))
+        reader.readAsDataURL(file)
+    })
+}
+
 /**
  * The message box: text, attachments, the selected shapes, the model picker
  * and send/stop. `variant="hero"` is the large box on the start screen.
@@ -180,6 +231,9 @@ export function Composer({
         modelConfig,
     } = engine
     const sendShortcut = useSettingsStore((s) => s.sendShortcut)
+    const imageApiKey = useSettingsStore((s) => s.imageApiKey)
+    const imageBaseUrl = useSettingsStore((s) => s.imageBaseUrl)
+    const imageModel = useSettingsStore((s) => s.imageModel)
     const openSettings = useUiStore((s) => s.openSettings)
     const focusToken = useUiStore((s) => s.focusComposerToken)
     const focusComposer = useUiStore((s) => s.focusComposer)
@@ -204,11 +258,14 @@ export function Composer({
     urlDialogOpenRef.current = showUrlDialog
     const [isExtractingUrl, setIsExtractingUrl] = useState(false)
     const [saveTemplateOpen, setSaveTemplateOpen] = useState(false)
+    const [isGeneratingImage, setIsGeneratingImage] = useState(false)
+    const [imageError, setImageError] = useState("")
 
     const isHero = variant === "hero"
     // Allow a retry when the last request failed, even mid-stream. While
     // the chat is being left, what is typed could not be sent.
-    const isDisabled = (isBusy && !error) || engine.isLeaving
+    const isDisabled =
+        (isBusy && !error) || engine.isLeaving || isGeneratingImage
     // Sets of added files still being read (addFiles)
     const [filesBeingAdded, setFilesBeingAdded] = useState(0)
     const canSend =
@@ -216,6 +273,10 @@ export function Composer({
         !engine.isExtractingAttachments &&
         filesBeingAdded === 0 &&
         !!input.trim()
+    const canGenerateImage = canSend
+    const sourceImages = files.filter(
+        (file) => file.type.startsWith("image/") && !isTextFile(file),
+    )
 
     const adjustHeight = useCallback(() => {
         const textarea = textareaRef.current
@@ -278,6 +339,7 @@ export function Composer({
 
     const send = () => {
         if (!canSend) return
+        setImageError("")
         // A click on Send takes the focus from the box. Put back here, the
         // box gets it again when the answer ends (above). The start
         // screen's box hands over to the panel's instead.
@@ -287,6 +349,84 @@ export function Composer({
         // over for the next message. Not on phones, where a focused box
         // brings up the keyboard: there this box does not focus itself.
         if (isHero && autoFocus) focusComposer()
+    }
+
+    const generateImage = async () => {
+        if (!canGenerateImage || isGeneratingImage) return
+
+        const prompt = input.trim()
+        setImageError("")
+        setIsGeneratingImage(true)
+        try {
+            const headers: Record<string, string> = {
+                "Content-Type": "application/json",
+            }
+            if (imageApiKey.trim()) {
+                headers["x-image-api-key"] = imageApiKey.trim()
+            }
+            if (imageBaseUrl.trim()) {
+                headers["x-image-base-url"] = imageBaseUrl.trim()
+            }
+            if (imageModel.trim()) {
+                headers["x-image-model"] = imageModel.trim()
+            }
+            try {
+                const accessCode = localStorage.getItem(STORAGE_KEYS.accessCode)
+                if (accessCode) headers["x-access-code"] = accessCode
+            } catch {
+                // Local storage can be unavailable.
+            }
+
+            const requestBody: { prompt: string; images?: string[] } = {
+                prompt,
+            }
+            if (sourceImages.length > 0) {
+                requestBody.images = await Promise.all(
+                    sourceImages.map(fileDataUrl),
+                )
+            }
+
+            const response = await fetch(
+                getApiEndpoint("/api/generate-image"),
+                {
+                    method: "POST",
+                    headers,
+                    body: JSON.stringify(requestBody),
+                },
+            )
+            if (!response.ok) {
+                throw new Error(
+                    imageGenerationError(
+                        response.status,
+                        response.statusText,
+                        await response.text(),
+                    ),
+                )
+            }
+
+            const result = (await response.json()) as { image?: unknown }
+            if (typeof result.image !== "string" || !result.image) {
+                throw new Error("The image response did not include an image.")
+            }
+
+            engine.setMessages([
+                ...engine.messages,
+                generatedImageMessage({
+                    image: imageSource(result.image),
+                    prompt,
+                }),
+            ])
+            setInput("")
+            if (sourceImages.length > 0) {
+                setFiles(files.filter((file) => !sourceImages.includes(file)))
+            }
+        } catch (error) {
+            setImageError(
+                error instanceof Error ? error.message : String(error),
+            )
+        } finally {
+            setIsGeneratingImage(false)
+        }
     }
 
     const addFiles = async (added: File[]) => {
@@ -590,7 +730,10 @@ export function Composer({
             <textarea
                 ref={textareaRef}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                    setInput(e.target.value)
+                    setImageError("")
+                }}
                 onKeyDown={handleKeyDown}
                 onPaste={handlePaste}
                 placeholder={
@@ -615,6 +758,17 @@ export function Composer({
                         : "min-h-[52px] px-3.5 pt-3 pb-1 text-sm",
                 )}
             />
+
+            {imageError && (
+                <div
+                    role="alert"
+                    className="mx-3.5 mt-2 flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive"
+                    data-testid="image-generation-error"
+                >
+                    <AlertCircle className="mt-px size-3.5 shrink-0" />
+                    <span className="break-words">{imageError}</span>
+                </div>
+            )}
 
             <div
                 className={cn(
@@ -685,6 +839,25 @@ export function Composer({
                 </IconButton>
 
                 <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1">
+                    <IconButton
+                        label={
+                            isGeneratingImage
+                                ? dict.drawgen.generating
+                                : sourceImages.length > 0
+                                  ? dict.drawgen.editImage
+                                  : dict.drawgen.generate
+                        }
+                        tooltipSide="top"
+                        disabled={!canGenerateImage}
+                        onClick={() => void generateImage()}
+                        data-testid="generate-image-button"
+                    >
+                        {isGeneratingImage ? (
+                            <Loader2 className="animate-spin" />
+                        ) : (
+                            <ImagePlus />
+                        )}
+                    </IconButton>
                     <ModelSelector
                         models={modelConfig.models}
                         selectedModelId={modelConfig.selectedModelId}

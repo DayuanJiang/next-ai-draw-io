@@ -28,6 +28,7 @@ import { useChatEngine } from "@/components/chat/chat-engine"
 import { useSessionTitle } from "@/components/chat/session-menu"
 import { GitHubIcon } from "@/components/icons/github"
 import { ModelConfigDialog } from "@/components/model-config-dialog"
+import { DrawGenSettings } from "@/components/settings/drawgen-settings"
 import { SettingsHeader } from "@/components/settings/settings-header"
 import { Button } from "@/components/ui/button"
 import {
@@ -494,6 +495,7 @@ function GeneralTab({ open }: { open: boolean }) {
                     </div>
                 </>
             )}
+            <DrawGenSettings />
         </div>
     )
 }

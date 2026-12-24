@@ -141,6 +141,17 @@
         "feedbackChatNone": "不關聯",
         "feedbackChatCurrent": "目前："
     },
+    "drawgen": {
+        "title": "DrawGen",
+        "description": "透過 OpenAI 相容介面產生圖片。設定只儲存在目前的瀏覽器中；留空的欄位會使用伺服器環境設定。",
+        "apiKey": "圖片 API Key",
+        "apiKeyPlaceholder": "輸入圖片 API Key",
+        "baseUrl": "圖片 API 基礎 URL",
+        "model": "圖片模型",
+        "generate": "產生圖片",
+        "editImage": "結合所附圖片產生",
+        "generating": "正在產生圖片…"
+    },
     "save": {
         "title": "匯出圖紙",
         "description": "選擇格式和檔案名稱。",

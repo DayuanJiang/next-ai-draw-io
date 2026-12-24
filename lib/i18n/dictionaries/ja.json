@@ -141,6 +141,17 @@
         "feedbackChatNone": "なし",
         "feedbackChatCurrent": "現在："
     },
+    "drawgen": {
+        "title": "DrawGen",
+        "description": "OpenAI 互換 API で画像を生成します。設定はこのブラウザーだけに保存され、空欄の項目にはサーバーの環境設定が使われます。",
+        "apiKey": "画像 API キー",
+        "apiKeyPlaceholder": "画像 API キーを入力",
+        "baseUrl": "画像 API ベース URL",
+        "model": "画像モデル",
+        "generate": "画像を生成",
+        "editImage": "添付画像を使って生成",
+        "generating": "画像を生成中…"
+    },
     "save": {
         "title": "図をエクスポート",
         "description": "形式とファイル名を選んでください。",
