@@ -136,9 +136,13 @@ claude mcp add --scope user drawio -- npx @next-ai-drawio/mcp-server@latest
 
 وهو متوفر أيضًا على هيئة إضافة (plugin) في سوق إضافات مجتمع Claude Code ‏(Claude Code 2.1.275 أو أحدث):
 
+<div dir="ltr">
+
 ```text
 /plugin install next-ai-drawio --marketplace anthropics/claude-plugins-community
 ```
+
+</div>
 
 ثم اطلب من الذكاء الاصطناعي «مخططًا انسيابيًا لمصادقة المستخدم يشمل تسجيل الدخول والمصادقة متعددة العوامل (MFA) وإدارة الجلسات»، فيظهر المخطط في متصفحك وهو يُرسَم. يضم خادم MCP معظم ميزات الرسم في تطبيق الويب:
 
