@@ -669,7 +669,6 @@ describe("credEnvNames", () => {
             siliconflow: "SILICONFLOW",
             modelscope: "MODELSCOPE",
             novita: "NOVITA",
-            atlascloud: "ATLASCLOUD",
             qiniu: "QINIU",
             gateway: "AI_GATEWAY",
             bedrock: null,

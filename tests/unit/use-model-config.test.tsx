@@ -181,6 +181,47 @@ describe("useModelConfig server model selection", () => {
         })
     })
 
+    it("turns a saved Atlas Cloud provider into an OpenAI-compatible one", async () => {
+        storeConfig({
+            ...USER_CONFIG,
+            providers: [
+                ...USER_CONFIG.providers,
+                {
+                    id: "p9",
+                    provider: "atlascloud" as any,
+                    apiKey: "k9",
+                    models: [{ id: "m9", modelId: "qwen/qwen3.5-flash" }],
+                },
+            ],
+            selectedModelId: "m9",
+        })
+        const { result } = await renderLoaded()
+        const provider = {
+            id: "p9",
+            provider: "custom",
+            name: "Atlas Cloud",
+            baseUrl: "https://api.atlascloud.ai/v1",
+            apiKey: "k9",
+        }
+        expect(result.current.config.providers[1]).toMatchObject(provider)
+        expect(getSelectedAIConfig()).toMatchObject({
+            aiProvider: "custom",
+            aiBaseUrl: "https://api.atlascloud.ai/v1",
+            aiApiKey: "k9",
+            aiModel: "qwen/qwen3.5-flash",
+        })
+        // Saved once, not next to the old entry
+        act(() => result.current.setSelectedModelId("m1"))
+        await waitFor(() => {
+            const stored = JSON.parse(
+                localStorage.getItem(STORAGE_KEYS.modelConfigs) ?? "{}",
+            )
+            expect(stored.selectedModelId).toBe("m1")
+            expect(stored.providers).toHaveLength(2)
+            expect(stored.providers[1]).toMatchObject(provider)
+        })
+    })
+
     it("keeps a selected user model", async () => {
         storeConfig({ ...USER_CONFIG, selectedModelId: "m1" })
         const { result } = await renderLoaded()

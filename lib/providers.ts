@@ -305,17 +305,6 @@ const defs = {
         apiKeyUrl: "https://novita.ai/dashboard/key",
         modelList: "openai",
     },
-    atlascloud: {
-        label: "Atlas Cloud",
-        sdk: "openai-compatible",
-        credential: "apiKey",
-        group: "aggregators",
-        envPrefix: "ATLASCLOUD",
-        defaultBaseUrl: "https://api.atlascloud.ai/v1",
-        apiKeyUrl: "https://www.atlascloud.ai/console/api-keys",
-        modelList: "openai",
-        logo: "openai",
-    },
     qiniu: {
         label: "Qiniu",
         sdk: "openai-compatible",

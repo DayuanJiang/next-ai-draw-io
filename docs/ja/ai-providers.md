@@ -230,21 +230,6 @@ AI_MODEL=deepseek/deepseek-v4-pro
 NOVITA_BASE_URL=https://your-custom-endpoint
 ```
 
-### Atlas Cloud
-
-```bash
-ATLASCLOUD_API_KEY=your_api_key
-AI_MODEL=your_model_id
-```
-
-アプリには Atlas Cloud のモデル一覧が組み込まれていません。設定の「モデル」タブでキーを入力すると、アプリが Atlas Cloud からモデル一覧を読み込みます。
-
-必要に応じて、カスタムエンドポイントを設定できます。設定しない場合は `https://api.atlascloud.ai/v1` が使われます。
-
-```bash
-ATLASCLOUD_BASE_URL=https://your-custom-endpoint
-```
-
 ### Qiniu（Qiniu Cloud）
 
 ```bash
@@ -409,7 +394,7 @@ AI_MODEL=your_model_id
 複数のプロバイダーの API キーを設定した場合は、`AI_PROVIDER` を設定する必要があります。
 
 ```bash
-AI_PROVIDER=google  # または: openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, atlascloud, custom
+AI_PROVIDER=google  # または: openai, anthropic, google, vertexai, azure, bedrock, ollama, openrouter, aihubmix, deepseek, siliconflow, sglang, gateway, edgeone, doubao, modelscope, glm, qwen, qiniu, kimi, minimax, novita, mimo, custom
 ```
 
 ## 全ユーザーに複数のモデルを提供する
