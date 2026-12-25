@@ -167,21 +167,22 @@ describe("the AI providers page", () => {
 })
 
 describe("the READMEs", () => {
-    // "Add a new provider" asks for the count in the three READMEs to be
+    // "Add a new provider" asks for the count in the four READMEs to be
     // updated; each gives it three times
     it("give the number of providers the app has, wherever they give one", () => {
         const counts = [
             "README.md",
             "docs/cn/README_CN.md",
             "docs/ja/README_JA.md",
+            "docs/ar/README_AR.md",
         ].flatMap((file) =>
             [
                 ...readFileSync(file, "utf8").matchAll(
-                    /(\d+) (?:(?:model )?providers|家|の?(?:モデル)?プロバイダー)/g,
+                    /(\d+) (?:(?:model )?providers|家|の?(?:モデル)?プロバイダー|مزوّدًا)/g,
                 ),
             ].map(([, count]) => `${file}: ${count}`),
         )
-        expect(counts).toHaveLength(9)
+        expect(counts).toHaveLength(12)
         expect(
             counts.filter((c) => !c.endsWith(`: ${PROVIDER_NAMES.length}`)),
         ).toEqual([])
