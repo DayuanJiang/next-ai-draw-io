@@ -26,6 +26,8 @@ OPENAI_BASE_URL=https://your-custom-endpoint/v1
 
 LM Studio 等本地 OpenAI 兼容服务也用同样的方式。把基础 URL 设为 `http://localhost:1234/v1`（LM Studio 的默认端口），API Key 填任意非空值即可，例如 `lm-studio`。在上面的环境变量里，或在“设置”的“模型”标签页里配置都可以。
 
+在 Apple Silicon Mac 上使用 [Rapid-MLX](https://github.com/raullenchai/Rapid-MLX) 时，运行 `rapid-mlx serve qwen3.5-4b-4bit`，基础 URL 填 `http://localhost:8000/v1`，模型 ID 填 `http://localhost:8000/v1/models` 列出的值。
+
 ### Anthropic
 
 ```bash
