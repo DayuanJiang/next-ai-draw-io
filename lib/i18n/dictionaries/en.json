@@ -141,6 +141,17 @@
         "feedbackChatNone": "None",
         "feedbackChatCurrent": "Current: "
     },
+    "drawgen": {
+        "title": "DrawGen",
+        "description": "Generate images with an OpenAI-compatible API. Values stay in this browser; leave a field empty to use the server's environment configuration.",
+        "apiKey": "Image API key",
+        "apiKeyPlaceholder": "Enter image API key",
+        "baseUrl": "Image API base URL",
+        "model": "Image model",
+        "generate": "Generate image",
+        "editImage": "Generate with attached images",
+        "generating": "Generating image…"
+    },
     "save": {
         "title": "Export diagram",
         "description": "Pick a format and a file name.",

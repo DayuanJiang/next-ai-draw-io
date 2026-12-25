@@ -28,7 +28,12 @@ import { ValidationCard } from "@/components/chat/ValidationCard"
 import Image from "@/components/image-with-basepath"
 import { useDictionary } from "@/hooks/use-dictionary"
 import { getApiEndpoint } from "@/lib/base-path"
-import { type ChatMessageMetadata, noticeOf } from "@/lib/chat-message"
+import {
+    type ChatMessageMetadata,
+    type ChatUIMessage,
+    generatedImageOf,
+    noticeOf,
+} from "@/lib/chat-message"
 import { useCopy } from "@/lib/clipboard"
 import { formatMessage } from "@/lib/i18n/utils"
 import { noteAction } from "@/lib/user-actions"
@@ -680,6 +685,30 @@ function AssistantMessage({
     )
 }
 
+function GeneratedImageMessage({ message }: { message: ChatUIMessage }) {
+    const image = generatedImageOf(message)
+    if (!image) return null
+
+    return (
+        <div
+            className="group/message max-w-[92%]"
+            data-testid="generated-image"
+        >
+            <Image
+                src={image.image}
+                alt={image.prompt}
+                width={1024}
+                height={1024}
+                unoptimized
+                className="h-auto max-h-[min(560px,65vh)] w-auto max-w-full rounded-xl border border-border bg-white object-contain"
+            />
+            <p className="mt-2 px-1 text-xs leading-relaxed text-muted-foreground">
+                {image.prompt}
+            </p>
+        </div>
+    )
+}
+
 const FEEDBACK_REASONS = [
     ["wrong-diagram", "wrongDiagram"],
     ["messy-layout", "messyLayout"],
@@ -1125,6 +1154,7 @@ export function MessageList() {
                     message.id,
                 )
                 const notice = noticeOf(message)
+                const generatedImage = generatedImageOf(message)
                 // On the newest notice: it sends the last question again
                 const onRetry =
                     index === messages.length - 1 &&
@@ -1143,6 +1173,8 @@ export function MessageList() {
                                 index={index}
                                 isLast={index === lastUserIndex}
                             />
+                        ) : generatedImage ? (
+                            <GeneratedImageMessage message={message} />
                         ) : notice?.stopped ? (
                             <StoppedNotice onRetry={onRetry} />
                         ) : notice ? (

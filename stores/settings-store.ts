@@ -18,6 +18,9 @@ interface SettingsState {
     vlmValidationEnabled: boolean
     customSystemMessage: string
     maxOutputTokens: string
+    imageApiKey: string
+    imageBaseUrl: string
+    imageModel: string
     panelWidth: number
     hydrate: () => void
     setTheme: (theme: ThemePreference) => void
@@ -26,6 +29,9 @@ interface SettingsState {
     setVlmValidationEnabled: (value: boolean) => void
     setCustomSystemMessage: (value: string) => void
     setMaxOutputTokens: (value: string) => void
+    setImageApiKey: (value: string) => void
+    setImageBaseUrl: (value: string) => void
+    setImageModel: (value: string) => void
     setPanelWidth: (value: number) => void
 }
 
@@ -81,6 +87,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     vlmValidationEnabled: false,
     customSystemMessage: "",
     maxOutputTokens: "",
+    imageApiKey: "",
+    imageBaseUrl: "",
+    imageModel: "",
     panelWidth: PANEL_DEFAULT_WIDTH,
 
     hydrate: () => {
@@ -116,6 +125,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
                 read(STORAGE_KEYS.vlmValidationEnabled) === "true",
             customSystemMessage: read(STORAGE_KEYS.customSystemMessage) ?? "",
             maxOutputTokens: read(STORAGE_KEYS.maxOutputTokens) ?? "",
+            imageApiKey: read(STORAGE_KEYS.imageApiKey) ?? "",
+            imageBaseUrl: read(STORAGE_KEYS.imageBaseUrl) ?? "",
+            imageModel: read(STORAGE_KEYS.imageModel) ?? "",
             panelWidth: width ? clampPanelWidth(width) : PANEL_DEFAULT_WIDTH,
         })
         applyDarkClass(isDark)
@@ -160,6 +172,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         const digitsOnly = value.replace(/\D/g, "")
         write(STORAGE_KEYS.maxOutputTokens, digitsOnly)
         set({ maxOutputTokens: digitsOnly })
+    },
+    setImageApiKey: (value) => {
+        write(STORAGE_KEYS.imageApiKey, value)
+        set({ imageApiKey: value })
+    },
+    setImageBaseUrl: (value) => {
+        write(STORAGE_KEYS.imageBaseUrl, value)
+        set({ imageBaseUrl: value })
+    },
+    setImageModel: (value) => {
+        write(STORAGE_KEYS.imageModel, value)
+        set({ imageModel: value })
     },
     setPanelWidth: (value) => {
         const width = clampPanelWidth(Math.round(value))
