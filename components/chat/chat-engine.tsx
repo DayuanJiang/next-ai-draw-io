@@ -1,12 +1,7 @@
 "use client"
 
 import { useChat } from "@ai-sdk/react"
-import {
-    type ChatStatus,
-    DefaultChatTransport,
-    getToolName,
-    isToolUIPart,
-} from "ai"
+import { type ChatStatus, getToolName, isToolUIPart } from "ai"
 import { useSearchParams } from "next/navigation"
 import type React from "react"
 import {
@@ -44,6 +39,7 @@ import {
     noticeMessage,
 } from "@/lib/chat-message"
 import { buildChatHeaders } from "@/lib/chat-request"
+import { ChatTransport } from "@/lib/chat-transport"
 import {
     isNetworkFailure,
     recordError,
@@ -565,7 +561,7 @@ export function ChatEngineProvider({
     // error text. The request body has no copy of it.
     const transport = useMemo(
         () =>
-            new DefaultChatTransport<ChatUIMessage>({
+            new ChatTransport({
                 api: getApiEndpoint("/api/chat"),
                 // Notes how far each request got, for the record of a failure
                 fetch: watchedFetch,
