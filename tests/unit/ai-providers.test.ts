@@ -176,10 +176,10 @@ vi.mock("@ai-sdk/openai-compatible", () => {
     return { createOpenAICompatible: mockCreate }
 })
 
-describe("Atlas Cloud provider", () => {
+describe("OpenAI-compatible provider with a default endpoint (Novita)", () => {
     let createCompatibleMock: ReturnType<typeof vi.fn>
     beforeEach(async () => {
-        vi.stubEnv("ATLASCLOUD_BASE_URL", undefined)
+        vi.stubEnv("NOVITA_BASE_URL", undefined)
 
         const mod = await import("@ai-sdk/openai-compatible")
         createCompatibleMock = mod.createOpenAICompatible as ReturnType<
@@ -188,34 +188,34 @@ describe("Atlas Cloud provider", () => {
         createCompatibleMock.mockClear()
     })
 
-    it("uses Atlas Cloud default endpoint with ATLASCLOUD_API_KEY", () => {
-        vi.stubEnv("ATLASCLOUD_API_KEY", "server-atlas-key")
+    it("uses the default endpoint with NOVITA_API_KEY", () => {
+        vi.stubEnv("NOVITA_API_KEY", "server-novita-key")
 
         getAIModel({
-            provider: "atlascloud",
+            provider: "novita",
             modelId: "qwen/qwen3.5-flash",
         })
 
         // An OpenAI-compatible API; includeUsage keeps quota tracking working
         expect(createCompatibleMock).toHaveBeenCalledWith({
-            name: "atlascloud",
-            apiKey: "server-atlas-key",
-            baseURL: "https://api.atlascloud.ai/v1",
+            name: "novita",
+            apiKey: "server-novita-key",
+            baseURL: "https://api.novita.ai/openai",
             includeUsage: true,
         })
     })
 
-    it("uses custom Atlas Cloud base URL when provided", () => {
+    it("uses a custom base URL when provided", () => {
         getAIModel({
-            provider: "atlascloud",
-            apiKey: "client-atlas-key",
+            provider: "novita",
+            apiKey: "client-novita-key",
             baseUrl: "https://proxy.example.com/v1",
             modelId: "deepseek-ai/deepseek-v4-pro",
         })
 
         expect(createCompatibleMock).toHaveBeenCalledWith({
-            name: "atlascloud",
-            apiKey: "client-atlas-key",
+            name: "novita",
+            apiKey: "client-novita-key",
             baseURL: "https://proxy.example.com/v1",
             includeUsage: true,
         })
@@ -223,8 +223,8 @@ describe("Atlas Cloud provider", () => {
 
     it("drops an endpoint path pasted along with the base URL", () => {
         getAIModel({
-            provider: "atlascloud",
-            apiKey: "client-atlas-key",
+            provider: "novita",
+            apiKey: "client-novita-key",
             baseUrl: "https://proxy.example.com/v1/chat/completions/",
             modelId: "deepseek-ai/deepseek-v4-pro",
         })

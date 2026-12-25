@@ -66,10 +66,12 @@ window.__ModuleLoader__.load({
 
         function canEmbed(url) {
             // A loopback URL in a remote browser would reach a different computer.
-            return (
-                loopback.has(window.location.hostname) &&
-                url.origin !== window.location.origin
-            )
+            // DSH Desktop serves its window from dsh-app://app, not a loopback host.
+            const localShell =
+                loopback.has(window.location.hostname) ||
+                (window.location.protocol === "dsh-app:" &&
+                    window.location.hostname === "app")
+            return localShell && url.origin !== window.location.origin
         }
 
         function Canvas({ t, useProjection }) {

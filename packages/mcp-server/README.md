@@ -143,7 +143,7 @@ Environment variables, set in the client's `env` for the server:
 | `DRAWIO_UI` | unset | Fix the draw.io theme: `kennedy`, `atlas`, `dark`, `min`, `sketch` or `simple` |
 | `DRAWIO_DARK` | `auto` | `1` starts dark, `0` starts light, `auto` follows the system |
 | `BROWSER` | unset | `none` does not open the preview by itself; `start_session` still returns the URL, and the AI gives it to you. Linux without a display (SSH, a container) works the same way |
-| `DRAWIO_ALLOW_EMBED` | unset | `true` lets pages on this machine (`localhost`, `127.0.0.1`) show the preview in a frame, such as DeepSeek Harness's sidebar browser |
+| `DRAWIO_ALLOW_EMBED` | unset | `true` lets pages on this machine (`localhost`, `127.0.0.1`) or DSH Desktop (`dsh-app://app`) show the preview in a frame, such as DeepSeek Harness's sidebar browser |
 | `DRAWIO_PREVIEW_URL` | unset | Explicit trusted preview origin behind a private HTTPS reverse proxy (see below) |
 | `DRAWIO_PREVIEW_UI` | `shell` | `classic` opens the previous preview page, without outlines, Ctrl+Z or `get_selection` |
 | `DEBUG` | unset | `true` logs debug messages to stderr |

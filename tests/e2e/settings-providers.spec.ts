@@ -134,7 +134,7 @@ test("the provider picker searches, marks added ones, and Enter picks", async ({
         dialog.getByTestId("pick-provider-anthropic"),
     ).not.toContainText("Added")
     await expect(dialog.locator('[data-testid^="pick-provider-"]')).toHaveCount(
-        25,
+        24,
     )
 
     await search.fill("zzz")

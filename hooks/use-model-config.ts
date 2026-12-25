@@ -24,6 +24,21 @@ import { noteAction } from "@/lib/user-actions"
 const isKnownProvider = (p: { provider: string; models?: unknown }) =>
     Object.hasOwn(PROVIDERS, p.provider) && Array.isArray(p.models)
 
+/** The stored providers. Atlas Cloud left the provider list on 2026-12-25:
+ * a saved entry goes on as an OpenAI-compatible provider with its address. */
+function readProviders(config: MultiModelConfig): ProviderConfig[] {
+    return config.providers.map((p) =>
+        (p.provider as string) === "atlascloud"
+            ? {
+                  ...p,
+                  provider: "custom",
+                  name: p.name || "Atlas Cloud",
+                  baseUrl: p.baseUrl || "https://api.atlascloud.ai/v1",
+              }
+            : p,
+    )
+}
+
 /**
  * The stored config without providers this version does not know or
  * cannot read (saved by another version, or edited by hand): they would
@@ -32,13 +47,12 @@ const isKnownProvider = (p: { provider: string; models?: unknown }) =>
  */
 function parseStoredConfig(stored: string): MultiModelConfig {
     const config = JSON.parse(stored) as MultiModelConfig
-    const known = config.providers.filter(isKnownProvider)
-    if (known.length < config.providers.length) {
+    const providers = readProviders(config)
+    const known = providers.filter(isKnownProvider)
+    if (known.length < providers.length) {
         console.warn(
             "Skipped saved providers this version does not know:",
-            config.providers
-                .filter((p) => !isKnownProvider(p))
-                .map((p) => p.provider),
+            providers.filter((p) => !isKnownProvider(p)).map((p) => p.provider),
         )
     }
     return { ...config, providers: known }
@@ -70,7 +84,7 @@ function saveConfig(config: MultiModelConfig): void {
     try {
         const stored = localStorage.getItem(STORAGE_KEYS.modelConfigs)
         if (stored) {
-            unknown = (JSON.parse(stored) as MultiModelConfig).providers.filter(
+            unknown = readProviders(JSON.parse(stored)).filter(
                 (p) => !isKnownProvider(p),
             )
         }
