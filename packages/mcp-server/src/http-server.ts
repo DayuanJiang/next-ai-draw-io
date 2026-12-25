@@ -1317,11 +1317,12 @@ function handleHistorySvgApi(
 
 // Pages may be framed only by this origin, and nothing is content-sniffed.
 // DRAWIO_ALLOW_EMBED=true also lets pages on this machine frame them, so
-// DeepSeek Harness can show the preview in its sidebar browser.
+// DeepSeek Harness can show the preview in its sidebar browser. DSH Desktop
+// serves its window from the registered dsh-app://app origin.
 function htmlSecurityHeaders(): Record<string, string> {
     const ancestors =
         process.env.DRAWIO_ALLOW_EMBED === "true"
-            ? "'self' localhost:* 127.0.0.1:*"
+            ? "'self' localhost:* 127.0.0.1:* dsh-app://app"
             : "'self'"
     return {
         "Content-Security-Policy": `frame-ancestors ${ancestors}`,
