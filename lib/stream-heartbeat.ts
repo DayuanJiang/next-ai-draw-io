@@ -13,6 +13,7 @@ export function withHeartbeat(response: Response, quietMs = 20_000): Response {
     let timer: ReturnType<typeof setInterval> | undefined
     let lastSent = Date.now()
     // Pings go only between events, never inside one split across chunks
+    let trailingNewlines = 2
     let atEventEnd = true
     const body = response.body.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
@@ -30,12 +31,27 @@ export function withHeartbeat(response: Response, quietMs = 20_000): Response {
             },
             transform(chunk, controller) {
                 lastSent = Date.now()
-                const n = chunk.length
-                atEventEnd =
-                    n >= 2 && chunk[n - 1] === 10 && chunk[n - 2] === 10
+                if (chunk.length > 0) {
+                    let count = 0
+                    for (
+                        let i = chunk.length - 1;
+                        i >= 0 && chunk[i] === 10 && count < 2;
+                        i--
+                    ) {
+                        count++
+                    }
+                    trailingNewlines =
+                        count === chunk.length
+                            ? Math.min(2, trailingNewlines + count)
+                            : count
+                }
+                atEventEnd = trailingNewlines >= 2
                 controller.enqueue(chunk)
             },
             flush() {
+                clearInterval(timer)
+            },
+            cancel() {
                 clearInterval(timer)
             },
         }),
