@@ -15,47 +15,55 @@ export function withHeartbeat(response: Response, quietMs = 20_000): Response {
     // Pings go only between events, never inside one split across chunks
     let trailingNewlines = 2
     let atEventEnd = true
-    const body = response.body.pipeThrough(
-        new TransformStream<Uint8Array, Uint8Array>({
-            start(controller) {
-                timer = setInterval(() => {
-                    if (!atEventEnd || Date.now() - lastSent < quietMs) return
-                    lastSent = Date.now()
-                    try {
-                        controller.enqueue(PING)
-                    } catch {
-                        // The client went: the stream is cancelled
-                        clearInterval(timer)
-                    }
-                }, quietMs / 4)
-            },
-            transform(chunk, controller) {
+    const reader = response.body.getReader()
+    const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+            timer = setInterval(() => {
+                if (!atEventEnd || Date.now() - lastSent < quietMs) return
                 lastSent = Date.now()
-                if (chunk.length > 0) {
+                try {
+                    controller.enqueue(PING)
+                } catch {
+                    // The client went: the stream is cancelled
+                    clearInterval(timer)
+                }
+            }, quietMs / 4)
+        },
+        async pull(controller) {
+            try {
+                const { done, value } = await reader.read()
+                if (done) {
+                    clearInterval(timer)
+                    controller.close()
+                    return
+                }
+                lastSent = Date.now()
+                if (value.length > 0) {
                     let count = 0
                     for (
-                        let i = chunk.length - 1;
-                        i >= 0 && chunk[i] === 10 && count < 2;
+                        let i = value.length - 1;
+                        i >= 0 && value[i] === 10 && count < 2;
                         i--
                     ) {
                         count++
                     }
                     trailingNewlines =
-                        count === chunk.length
+                        count === value.length
                             ? Math.min(2, trailingNewlines + count)
                             : count
                 }
                 atEventEnd = trailingNewlines >= 2
-                controller.enqueue(chunk)
-            },
-            flush() {
+                controller.enqueue(value)
+            } catch (err) {
                 clearInterval(timer)
-            },
-            cancel() {
-                clearInterval(timer)
-            },
-        }),
-    )
+                controller.error(err)
+            }
+        },
+        cancel(reason) {
+            clearInterval(timer)
+            return reader.cancel(reason)
+        },
+    })
     return new Response(body, {
         status: response.status,
         statusText: response.statusText,
