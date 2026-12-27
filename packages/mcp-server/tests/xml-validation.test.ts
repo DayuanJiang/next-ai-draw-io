@@ -553,4 +553,13 @@ describe("quoted > and /> inside attribute values", () => {
         expect(r.fixed).not.toContain("<note")
         expect(r.fixed).not.toContain('b"/>')
     })
+
+    it("unwraps a CDATA section around a cell's geometry", () => {
+        const line = (id: string) =>
+            `<mxCell id="${id}" edge="1" parent="1"><![CDATA[<mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="10" y="${id}0"/></Array></mxGeometry>]]></mxCell>`
+        const r = validateAndFixXml(model(line("2") + line("3")))
+        expect(r.valid).toBe(true)
+        expect(r.fixed).not.toContain("CDATA")
+        expect(r.fixed?.match(/<\/mxGeometry>/g)).toHaveLength(2)
+    })
 })

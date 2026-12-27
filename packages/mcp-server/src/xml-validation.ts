@@ -548,6 +548,18 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         fixes.push("Removed CDATA wrapper")
     }
 
+    // 1b. A CDATA section around tags inside the diagram, e.g. a cell's
+    // geometry: draw.io would read it as text. (Plain text in one stays, and
+    // is reported.)
+    const unwrapped = fixed.replace(
+        /<!\[CDATA\[(\s*<[a-zA-Z][\s\S]*?)\]\]>/g,
+        "$1",
+    )
+    if (unwrapped !== fixed) {
+        fixed = unwrapped
+        fixes.push("Removed CDATA sections around tags")
+    }
+
     // 2. Remove text before XML declaration or root element
     const xmlStart = fixed.search(/<(\?xml|mxGraphModel|mxfile)/i)
     if (xmlStart > 0 && !/^<[a-zA-Z]/.test(fixed.trim())) {
