@@ -111,33 +111,6 @@ function parseXmlTags(xml: string): ParsedTag[] {
     return tags
 }
 
-/**
- * Returns a function telling whether a position lies inside a quoted
- * attribute value. Positions must be queried in increasing order.
- */
-function createQuoteTracker(str: string): (pos: number) => boolean {
-    let i = 0
-    let inQuote = false
-    let quoteChar = ""
-    return (pos: number) => {
-        for (; i < pos && i < str.length; i++) {
-            const c = str[i]
-            if (inQuote) {
-                if (c === quoteChar) inQuote = false
-            } else if (c === '"' || c === "'") {
-                // Only quotes that follow "=" open an attribute value
-                let j = i - 1
-                while (j >= 0 && /\s/.test(str[j])) j--
-                if (j >= 0 && str[j] === "=") {
-                    inQuote = true
-                    quoteChar = c
-                }
-            }
-        }
-        return inQuote
-    }
-}
-
 /** Rewrite every opening tag with fn, leaving text and closing tags as is. */
 function replaceInOpeningTags(
     xml: string,
@@ -198,7 +171,8 @@ function rewriteIds(
 /** Check for duplicate structural attributes in a tag */
 function checkDuplicateAttributes(xml: string): string | null {
     const structuralSet = new Set(STRUCTURAL_ATTRS)
-    for (const [tag] of xml.matchAll(/<[^>]+>/g)) {
+    for (const { tag, isClosing } of parseXmlTags(xml)) {
+        if (isClosing) continue
         const attributes = new Map<string, number>()
         for (const { name } of readAttributes(tag)) {
             attributes.set(name, (attributes.get(name) || 0) + 1)
@@ -574,6 +548,18 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         fixes.push("Removed CDATA wrapper")
     }
 
+    // 1b. A CDATA section around tags inside the diagram, e.g. a cell's
+    // geometry: draw.io would read it as text. (Plain text in one stays, and
+    // is reported.)
+    const unwrapped = fixed.replace(
+        /<!\[CDATA\[(\s*<[a-zA-Z][\s\S]*?)\]\]>/g,
+        "$1",
+    )
+    if (unwrapped !== fixed) {
+        fixed = unwrapped
+        fixes.push("Removed CDATA sections around tags")
+    }
+
     // 2. Remove text before XML declaration or root element
     const xmlStart = fixed.search(/<(\?xml|mxGraphModel|mxfile)/i)
     if (xmlStart > 0 && !/^<[a-zA-Z]/.test(fixed.trim())) {
@@ -589,30 +575,6 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
     if (quoted !== fixed) {
         fixed = quoted
         fixes.push("Added the missing closing quote of number attributes")
-    }
-
-    // 3. Fix duplicate attributes
-    let dupAttrFixed = false
-    const structural = new Set(STRUCTURAL_ATTRS)
-    fixed = fixed.replace(/<[^>]+>/g, (tag) => {
-        // Keep the first of each, drop the later ones
-        const seen = new Set<string>()
-        let newTag = ""
-        let last = 0
-        for (const attr of readAttributes(tag)) {
-            if (!structural.has(attr.name)) continue
-            if (!seen.has(attr.name)) {
-                seen.add(attr.name)
-                continue
-            }
-            newTag += tag.slice(last, attr.start)
-            last = attr.end
-            dupAttrFixed = true
-        }
-        return newTag + tag.slice(last)
-    })
-    if (dupAttrFixed) {
-        fixes.push("Removed duplicate structural attributes")
     }
 
     // 4. Fix unescaped & characters
@@ -683,6 +645,32 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         fixes.push("Removed quotes around color values in style")
     }
 
+    // 9b. Fix duplicate structural attributes (after step 9 restores balanced
+    // quotes in style values, using quote-aware tag parsing so '>' in labels
+    // does not truncate a tag before its duplicate attributes)
+    let dupAttrFixed = false
+    const structural = new Set(STRUCTURAL_ATTRS)
+    fixed = replaceInOpeningTags(fixed, (tag) => {
+        // Keep the first of each, drop the later ones
+        const seen = new Set<string>()
+        let newTag = ""
+        let last = 0
+        for (const attr of readAttributes(tag)) {
+            if (!structural.has(attr.name)) continue
+            if (!seen.has(attr.name)) {
+                seen.add(attr.name)
+                continue
+            }
+            newTag += tag.slice(last, attr.start)
+            last = attr.end
+            dupAttrFixed = true
+        }
+        return newTag + tag.slice(last)
+    })
+    if (dupAttrFixed) {
+        fixes.push("Removed duplicate structural attributes")
+    }
+
     // 10. Fix unescaped < and > in attribute values
     // < is required to be escaped, > is not strictly required but we escape for consistency
     const hasUnescapedLt = /=\s*"[^"]*<[^"]*"/.test(fixed)
@@ -738,23 +726,18 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         }
     }
 
-    // 16. Remove non-draw.io tags (after the case fixes above). Removes only
-    // the exact tag occurrences and skips quoted attribute values, so a stray
-    // <mxGraph/> never takes <mxGraphModel> with it and <b> inside
-    // value="..." stays.
-    const isInsideQuotesFor16 = createQuoteTracker(fixed)
-    const foreignTagPattern = /<\/?([a-zA-Z][a-zA-Z0-9_]*)[^>]*>/g
-    let foreignMatch
+    // 16. Remove non-draw.io tags (after the case fixes above). Uses
+    // parseXmlTags so quoted attribute values (including '>' inside labels or
+    // attributes) stay intact and a stray <mxGraph/> never takes
+    // <mxGraphModel> with it.
     const foreignTags = new Set<string>()
     const foreignTagPositions: Array<{ start: number; end: number }> = []
-    while ((foreignMatch = foreignTagPattern.exec(fixed)) !== null) {
-        const tagName = foreignMatch[1]
+    for (const { tagName, startIndex, endIndex } of parseXmlTags(fixed)) {
         if (VALID_DRAWIO_TAGS.has(tagName)) continue
-        if (isInsideQuotesFor16(foreignMatch.index)) continue
         foreignTags.add(tagName)
         foreignTagPositions.push({
-            start: foreignMatch.index,
-            end: foreignMatch.index + foreignMatch[0].length,
+            start: startIndex,
+            end: endIndex + 1,
         })
     }
     if (foreignTagPositions.length > 0) {
@@ -844,31 +827,35 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         }
     }
 
-    // 18. Remove extra closing tags. Counts only draw.io tags outside quoted
-    // attribute values (value="<b>Title</b>" holds HTML, not elements).
+    // 18. Remove extra closing tags. Uses parseXmlTags so quoted attribute
+    // values (including > or /> inside HTML labels) never truncate a tag or
+    // get miscounted as elements.
     const tagCounts = new Map<
         string,
-        { opens: number; closes: number; selfClosing: number }
+        {
+            opens: number
+            closes: number
+            selfClosing: number
+            closeSpans: Array<{ start: number; end: number }>
+        }
     >()
-    const fullTagPattern = /<(\/?[a-zA-Z][a-zA-Z0-9]*)[^>]*>/g
-    const isInsideQuotesFor18 = createQuoteTracker(fixed)
-    let tagCountMatch
-    while ((tagCountMatch = fullTagPattern.exec(fixed)) !== null) {
-        if (isInsideQuotesFor18(tagCountMatch.index)) continue
-        const fullMatch = tagCountMatch[0]
-        const tagPart = tagCountMatch[1]
-        const isClosing = tagPart.startsWith("/")
-        const isSelfClosing = fullMatch.endsWith("/>")
-        const tagName = isClosing ? tagPart.slice(1) : tagPart
+    for (const {
+        tagName,
+        isClosing,
+        isSelfClosing,
+        startIndex,
+        endIndex,
+    } of parseXmlTags(fixed)) {
         if (!VALID_DRAWIO_TAGS.has(tagName)) continue
 
         let counts = tagCounts.get(tagName)
         if (!counts) {
-            counts = { opens: 0, closes: 0, selfClosing: 0 }
+            counts = { opens: 0, closes: 0, selfClosing: 0, closeSpans: [] }
             tagCounts.set(tagName, counts)
         }
         if (isClosing) {
             counts.closes++
+            counts.closeSpans.push({ start: startIndex, end: endIndex + 1 })
         } else if (isSelfClosing) {
             counts.selfClosing++
         } else {
@@ -876,27 +863,24 @@ export function autoFixXml(xml: string): { fixed: string; fixes: string[] } {
         }
     }
 
+    const extraCloseSpans: Array<{ start: number; end: number }> = []
     for (const [tagName, counts] of tagCounts) {
         const extraCloses = counts.closes - counts.opens
         if (extraCloses > 0) {
-            let removed = 0
-            const closeTagPattern = new RegExp(`</${tagName}>`, "g")
-            const matches = [...fixed.matchAll(closeTagPattern)]
-            for (
-                let i = matches.length - 1;
-                i >= 0 && removed < extraCloses;
-                i--
-            ) {
-                const match = matches[i]
-                const idx = match.index ?? 0
-                fixed = fixed.slice(0, idx) + fixed.slice(idx + match[0].length)
-                removed++
-            }
-            if (removed > 0) {
+            const toRemove = counts.closeSpans.slice(-extraCloses)
+            extraCloseSpans.push(...toRemove)
+            if (toRemove.length > 0) {
                 fixes.push(
-                    `Removed ${removed} extra </${tagName}> closing tag(s)`,
+                    `Removed ${toRemove.length} extra </${tagName}> closing tag(s)`,
                 )
             }
+        }
+    }
+    if (extraCloseSpans.length > 0) {
+        // Remove from the end so earlier positions stay valid across tags
+        extraCloseSpans.sort((a, b) => b.start - a.start)
+        for (const { start, end } of extraCloseSpans) {
+            fixed = fixed.slice(0, start) + fixed.slice(end)
         }
     }
 

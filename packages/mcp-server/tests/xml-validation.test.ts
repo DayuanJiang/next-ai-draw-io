@@ -10,7 +10,10 @@
 import { describe, expect, it, vi } from "vitest"
 import { addPageToDoc, parseMxfile, serializeMxfile } from "../src/pages.ts"
 import { getXmlSyntaxError } from "../src/xml-syntax.ts"
-import { validateAndFixXml } from "../src/xml-validation.ts"
+import {
+    validateAndFixXml,
+    validateMxCellStructure,
+} from "../src/xml-validation.ts"
 
 /** Bare model with the root cells plus the given cells. */
 const model = (cells: string) =>
@@ -513,5 +516,50 @@ describe("attributes inside quoted values", () => {
         const r = validateAndFixXml(model(broken))
         expect(r.fixed).toContain(`id="5" value="B" vertex="1" parent="1"`)
         expect(r.fixed).toMatch(/id="4"[^>]*vertex="1" parent="1"/)
+    })
+})
+
+describe("quoted > and /> inside attribute values", () => {
+    it("does not delete valid </mxCell> tags when a label contains &lt;br/>", () => {
+        const xml = model(
+            `<mxCell id="2" value="Line 1&lt;br/>Line 2" vertex="1" parent="1"><mxGeometry x="0" y="0" width="120" height="60" as="geometry"/></mxCell>` +
+                `<mxCell id="3" value="R&D" vertex="1" parent="1"><mxGeometry x="200" y="0" width="120" height="60" as="geometry"/></mxCell>`,
+        )
+        const r = validateAndFixXml(xml)
+        expect(r.valid).toBe(true)
+        expect(r.fixed).toContain(`value="R&amp;D"`)
+        expect(r.fixed?.match(/<\/mxCell>/g)).toHaveLength(2)
+        expect(r.fixes.some((f) => f.includes("extra </mxCell>"))).toBe(false)
+    })
+
+    it("detects and removes duplicate structural attributes that appear after -> in a label", () => {
+        const xml = model(
+            `<mxCell id="2" value="Client -> Server" vertex="1" vertex="1" parent="1"><mxGeometry x="0" y="0" width="120" height="60" as="geometry"/></mxCell>`,
+        )
+        expect(validateMxCellStructure(xml)).toContain(
+            "Duplicate structural attribute",
+        )
+        const r = validateAndFixXml(xml)
+        expect(r.valid).toBe(true)
+        expect(r.fixed).not.toMatch(/vertex="1"\s+vertex="1"/)
+    })
+
+    it("removes foreign tags whose attribute values contain >", () => {
+        const xml = model(
+            `<note text="a > b"/><mxCell id="2" value="Box" vertex="1" parent="1"><mxGeometry x="0" y="0" width="120" height="60" as="geometry"/></mxCell>`,
+        )
+        const r = validateAndFixXml(xml)
+        expect(r.valid).toBe(true)
+        expect(r.fixed).not.toContain("<note")
+        expect(r.fixed).not.toContain('b"/>')
+    })
+
+    it("unwraps a CDATA section around a cell's geometry", () => {
+        const line = (id: string) =>
+            `<mxCell id="${id}" edge="1" parent="1"><![CDATA[<mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="10" y="${id}0"/></Array></mxGeometry>]]></mxCell>`
+        const r = validateAndFixXml(model(line("2") + line("3")))
+        expect(r.valid).toBe(true)
+        expect(r.fixed).not.toContain("CDATA")
+        expect(r.fixed?.match(/<\/mxGeometry>/g)).toHaveLength(2)
     })
 })
