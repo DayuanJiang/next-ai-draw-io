@@ -88,3 +88,22 @@ it("stops when the client goes", async () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(vi.getTimerCount()).toBe(0)
 })
+
+it("stops when the client cancels mid-event", async () => {
+    const { source, reader } = setup()
+    source.enqueue(encode('data: {"type":'))
+    await reader.cancel()
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(vi.getTimerCount()).toBe(0)
+})
+
+it("stops when the upstream source errors mid-event", async () => {
+    const { source, pump } = setup()
+    source.enqueue(encode('data: {"type":'))
+    source.error(new Error("upstream reset"))
+    await expect(pump).rejects.toThrow("upstream reset")
+    expect(vi.getTimerCount()).toBe(0)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(vi.getTimerCount()).toBe(0)
+})
