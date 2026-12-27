@@ -32,6 +32,38 @@ describe("isPrivateUrl", () => {
         expect(lookupMock).not.toHaveBeenCalled()
     })
 
+    it("blocks IPv6 addresses that lead to a private IPv4 address", async () => {
+        for (const address of [
+            "2002:a9fe:a9fe::", // 6to4, 169.254.169.254
+            "2002:7f00:1::",
+            "2001:0:4136:e378:8000:63bf:5601:5601", // Teredo
+            "64:ff9b::a9fe:a9fe", // NAT64, 169.254.169.254
+            "64:ff9b::10.1.2.3",
+            "64:ff9b::c0a8:101",
+            "64:ff9b:1::a9fe:a9fe",
+            "::7f00:1", // IPv4-compatible
+            "fec0::1",
+        ]) {
+            expect(await isPrivateUrl(`http://[${address}]/`), address).toBe(
+                true,
+            )
+        }
+        expect(lookupMock).not.toHaveBeenCalled()
+    })
+
+    it("allows public IPv6 addresses, also those of IPv4 behind NAT64", async () => {
+        for (const address of [
+            "2606:4700:4700::1111",
+            "2001:4860:4860::8888",
+            "64:ff9b::808:808", // 8.8.8.8
+        ]) {
+            lookupMock.mockResolvedValue([{ address, family: 6 }])
+            expect(await isPrivateUrl("http://v6.example/"), address).toBe(
+                false,
+            )
+        }
+    })
+
     it("blocks literal private IPv4 without DNS", async () => {
         expect(await isPrivateUrl("http://127.0.0.1/")).toBe(true)
         expect(await isPrivateUrl("http://10.0.0.5/")).toBe(true)

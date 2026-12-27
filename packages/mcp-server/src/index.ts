@@ -2047,7 +2047,7 @@ registerTool(
                 .min(1)
                 .describe("The new display name for the page tab."),
         },
-        annotations: { destructiveHint: false, openWorldHint: false },
+        annotations: { openWorldHint: false },
     },
     async ({ new_name, page_id, page_name, page_index }) => {
         const loaded = await loadMxfileForMutation()
@@ -2191,7 +2191,7 @@ registerTool(
                     "1 = the newest version that differs from the canvas (default), 2 = the one before it, and so on. After an undo, steps_back=1 returns to the version you just left (redo) and steps_back=2 goes further back.",
                 ),
         },
-        annotations: { destructiveHint: false, openWorldHint: false },
+        annotations: { openWorldHint: false },
     },
     async ({ steps_back: stepsBack = 1 }) => {
         const session = activeSession()

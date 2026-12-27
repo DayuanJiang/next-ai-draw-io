@@ -275,7 +275,7 @@ export function fixToolInputJson(input: string): string {
             // Inconsistent quote escaping in XML attributes inside JSON strings:
             // y="-20\" (opening quote unescaped, closing escaped) becomes y=\"-20\".
             // Must run before the key fix below, which would rewrite the `="`.
-            .replace(/(\w+)="([^"]*?)\\"/g, '$1=\\"$2\\"')
+            .replace(/\b(\w+)="([^"]*?)\\"/g, '$1=\\"$2\\"')
             // `"key":= ` instead of `"key": `, only after a JSON key: a
             // label may hold `:=` (i := 0), and quotes inside it are escaped
             .replace(/("\w+")\s*:=\s*/g, "$1: ")
@@ -312,7 +312,7 @@ export function parseStringifiedArrays(json: string): string {
 }
 
 const PAGE_BACKGROUND =
-    /<mxGraphModel\b[^>]*\bbackground(?:Image)?="(?!none")[^"]/
+    /<mxGraphModel\b[^<>]*\bbackground(?:Image)?="(?!none")[^"]/
 
 // For a canvas with connectors that are attached at one end only, which is
 // what a shape deleted by hand leaves behind (see diagramContextText)
@@ -356,7 +356,7 @@ export function diagramContextText(diagram: MessageDiagram): string {
     // around its mxCell.
     const freeEnds = [
         ...shown.matchAll(
-            /(?:<(?:UserObject|object)\b[^>]*>\s*)?(<mxCell\b[^>]*>)/g,
+            /(?:<(?:UserObject|object)\b[^<>]*>\s*)?(<mxCell\b[^<>]*>)/g,
         ),
     ]
         .filter(

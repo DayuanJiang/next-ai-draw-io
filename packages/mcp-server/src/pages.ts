@@ -58,7 +58,7 @@ export function generatePageId(): string {
  * compressed format (text instead of a model), which is not checked further
  */
 export const hasCells = (xml: string) =>
-    /<(mxCell\b[^>]*\bid\s*=\s*["'](?![01]["'])|UserObject\b|object\b)|<diagram\b[^>]*>\s*[^\s<]/.test(
+    /<(mxCell\b[^<>]*\bid\s*=\s*["'](?![01]["'])|UserObject\b|object\b)|<diagram\b[^<>]*>\s*[^\s<]/.test(
         xml,
     )
 
@@ -117,7 +117,12 @@ export function wrapCellsInModel(xml: string): string {
     const start = content.search(/<(mxCell|UserObject|object|root)[\s/>]/)
     if (start === -1) return xml
     // Only comments and plain text may come before the first cell
-    if (!/^(?:<!--[\s\S]*?-->|[^<])*$/.test(content.slice(0, start))) {
+    if (
+        content
+            .slice(0, start)
+            .replace(/<!--[\s\S]*?-->/g, "")
+            .includes("<")
+    ) {
         return xml
     }
 
@@ -137,7 +142,7 @@ export function wrapCellsInModel(xml: string): string {
     // The root cells come with the wrapper (a label holding id='1' is not
     // an id)
     content = content
-        .replace(/<mxCell\b[^>]*?(?:\/>|>\s*<\/mxCell>)/g, (cell) => {
+        .replace(/<mxCell\b[^<>]*?(?:\/>|>\s*<\/mxCell>)/g, (cell) => {
             const id = readAttributes(cell).find((a) => a.name === "id")?.value
             return id === "0" || id === "1" ? "" : cell
         })

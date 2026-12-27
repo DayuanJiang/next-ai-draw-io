@@ -87,10 +87,10 @@ export function readCeiling(text: string): number | null {
     const context = text.match(/maximum context length (?:is|of) (\d+)/i)
     if (context) {
         const input =
-            text.match(/(\d+) of text input/i) ||
-            text.match(/(\d+) in the messages/i) ||
-            text.match(/(\d+) tokens from the input/i) ||
-            text.match(/(\d+) input tokens/i)
+            text.match(/\b(\d+) of text input/i) ||
+            text.match(/\b(\d+) in the messages/i) ||
+            text.match(/\b(\d+) tokens from the input/i) ||
+            text.match(/\b(\d+) input tokens/i)
         return Number(context[1]) - (input ? Number(input[1]) : 0) - 1024
     }
 
@@ -98,7 +98,9 @@ export function readCeiling(text: string): number | null {
         text.match(/model limit of (\d+)/i) ||
         text.match(/> (\d+), which is the maximum/i) ||
         text.match(/at most (\d+) completion tokens/i) ||
-        text.match(/max_\w*tokens.*?expected a value (?:<=|\\u003c=) (\d+)/i) ||
+        text.match(
+            /max_\w{0,20}tokens.{0,300}?expected a value (?:<=|\\u003c=) (\d+)/i,
+        ) ||
         text.match(/Range of max_tokens should be \[1,\s*(\d+)\]/i)
 
     return output ? Number(output[1]) : null
@@ -148,7 +150,10 @@ export function retryOutputTokens(
     }
 
     // Names the budget parameter, but in a format we cannot read a number from
-    if (/max_\w*tokens/i.test(text) && requested > FALLBACK_OUTPUT_TOKENS) {
+    if (
+        /max_\w{0,20}tokens/i.test(text) &&
+        requested > FALLBACK_OUTPUT_TOKENS
+    ) {
         return FALLBACK_OUTPUT_TOKENS
     }
     return null
