@@ -1,6 +1,7 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import { pageElement } from "@/lib/diagram-pages"
+import { findCells } from "@/packages/mcp-server/src/cell-blocks.ts"
 import {
     decompressPageContent,
     extractSvgEmbeddedXml,
@@ -47,14 +48,9 @@ export { isMxCellXmlComplete } from "@/packages/mcp-server/src/new-diagram.ts"
 export function extractCompleteMxCells(xml: string | undefined | null): string {
     if (!xml) return ""
 
-    // Match self-closing <mxCell ... /> or <mxCell ...>...</mxCell>, in document order.
-    // The lazy [^>]*? tries "/>" first, so a self-closing cell never swallows
-    // the following cells up to the next </mxCell>.
-    // Quoted values may hold ">", so the tag ends at the first ">" outside them
-    const cellPattern =
-        /<mxCell\b(?:[^<>"']|"[^"]*"|'[^']*')*?(?:\/>|>[\s\S]*?<\/mxCell>)/g
-
-    return (xml.match(cellPattern) || []).join("\n")
+    return findCells(xml)
+        .map(({ start, end }) => xml.slice(start, end))
+        .join("\n")
 }
 
 /**
