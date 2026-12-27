@@ -35,6 +35,7 @@ import {
     isOfficialOpenAIUrl,
     normalizeBaseUrl,
     ollamaApiUrl,
+    withoutTrailingSlashes,
 } from "@/lib/types/model-config"
 
 const AIHUBMIX_APP_CODE = "MSBS9675"
@@ -77,7 +78,7 @@ export function isAihubmixStandardBaseURL(
 ): boolean {
     if (!rawUrl) return true
 
-    const baseURL = rawUrl.replace(/\/+$/, "")
+    const baseURL = withoutTrailingSlashes(rawUrl)
     return (
         baseURL === "https://aihubmix.com" ||
         baseURL === "https://aihubmix.com/v1"

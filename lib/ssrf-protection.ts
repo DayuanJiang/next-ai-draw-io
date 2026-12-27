@@ -3,50 +3,48 @@
  */
 
 import { lookup } from "node:dns/promises"
-import type { LookupFunction } from "node:net"
+import { BlockList, isIP, type LookupFunction } from "node:net"
 import { Agent } from "undici"
+
+// Two lists: an IPv4 address would match the IPv4-mapped IPv6 range
+const PRIVATE_IPV4 = new BlockList()
+const PRIVATE_IPV6 = new BlockList()
+for (const [net, bits] of [
+    ["0.0.0.0", 8],
+    ["10.0.0.0", 8],
+    ["100.64.0.0", 10], // CGNAT, used by some cloud internal networks
+    ["127.0.0.0", 8], // loopback
+    ["169.254.0.0", 16], // link-local, cloud metadata services
+    ["172.16.0.0", 12],
+    ["192.168.0.0", 16],
+] as const) {
+    PRIVATE_IPV4.addSubnet(net, bits, "ipv4")
+    // The same address behind NAT64, which networks without IPv4 use to
+    // reach public IPv4 addresses: those stay allowed
+    PRIVATE_IPV6.addSubnet(`64:ff9b::${net}`, 96 + bits, "ipv6")
+}
+for (const [net, bits] of [
+    ["::", 96], // unspecified, loopback and old IPv4-compatible addresses
+    ["::ffff:0:0", 96], // IPv4-mapped
+    ["64:ff9b:1::", 48], // NAT64 inside a private network
+    ["2001::", 32], // Teredo, holds an IPv4 address
+    ["2002::", 16], // 6to4, holds an IPv4 address
+    ["fc00::", 7], // unique-local
+    ["fe80::", 10], // link-local
+    ["fec0::", 10], // site-local, the old unique-local
+] as const) {
+    PRIVATE_IPV6.addSubnet(net, bits, "ipv6")
+}
 
 /**
  * Check if an IP address (IPv4 or IPv6) belongs to a private/internal range.
  * Works for both user-supplied literal IPs and DNS-resolved addresses.
  */
 function isPrivateIp(ip: string): boolean {
-    const addr = ip.toLowerCase().replace(/^\[|\]$/g, "")
-
-    // IPv6
-    if (addr.includes(":")) {
-        if (addr === "::1" || addr === "::") return true
-        // unique-local (fc00::/7) and IPv4-mapped (::ffff:0:0/96)
-        if (
-            addr.startsWith("fc") ||
-            addr.startsWith("fd") ||
-            addr.startsWith("::ffff:")
-        ) {
-            return true
-        }
-        // link-local (fe80::/10)
-        const linkLocal = addr.match(/^fe([0-9a-f]{2}):/)
-        if (linkLocal) {
-            const high = parseInt(linkLocal[1], 16)
-            if (high >= 0x80 && high <= 0xbf) return true
-        }
-        return false
-    }
-
-    // IPv4
-    const ipv4Match = addr.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-    if (ipv4Match) {
-        const [, a, b] = ipv4Match.map(Number)
-        if (a === 10) return true // 10.0.0.0/8
-        if (a === 172 && b >= 16 && b <= 31) return true // 172.16.0.0/12
-        if (a === 192 && b === 168) return true // 192.168.0.0/16
-        if (a === 169 && b === 254) return true // 169.254.0.0/16 (link-local)
-        if (a === 127) return true // 127.0.0.0/8 (loopback)
-        if (a === 0) return true // 0.0.0.0/8
-        if (a === 100 && b >= 64 && b <= 127) return true // 100.64.0.0/10 (CGNAT, used by some cloud internal networks)
-    }
-
-    return false
+    const addr = ip.replace(/^\[|\]$/g, "").split("%")[0]
+    return isIP(addr) === 6
+        ? PRIVATE_IPV6.check(addr, "ipv6")
+        : isIP(addr) === 4 && PRIVATE_IPV4.check(addr, "ipv4")
 }
 
 /**

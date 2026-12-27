@@ -110,7 +110,7 @@ const STATUS_CODES: Record<number, LLMErrorCode> = {
 
 const GENERAL_TEXTS: Array<[RegExp, LLMErrorCode]> = [
     [
-        /model[_ ]not[_ ]found|model .*does not exist|unknown model|no such model/i,
+        /model[_ ]not[_ ]found|model .{0,300}does not exist|unknown model|no such model/i,
         "model_not_found",
     ],
     [

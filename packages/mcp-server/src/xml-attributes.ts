@@ -13,8 +13,10 @@ export interface TagAttribute {
 
 export function readAttributes(tag: string): TagAttribute[] {
     const attributes: TagAttribute[] = []
+    // A match starts at the first of several spaces or at a name's first
+    // letter: from every one of them, a long row would be read again and again
     for (const m of tag.matchAll(
-        /\s*([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
+        /(?:(?<!\s)\s+|(?<![^"'<>/=]))([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
     )) {
         attributes.push({
             name: m[1],

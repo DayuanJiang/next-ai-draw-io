@@ -2,7 +2,7 @@
     "mcpServers": {
         "drawio": {
             "command": "npx",
-            "args": ["@next-ai-drawio/mcp-server@0.4.16"]
+            "args": ["@next-ai-drawio/mcp-server@0.4.17"]
         }
     }
 }
