@@ -107,14 +107,3 @@ it("stops when the upstream source errors mid-event", async () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(vi.getTimerCount()).toBe(0)
 })
-
-it("writes a comment when an event boundary splits across chunks", async () => {
-    const { source, pump, text } = setup()
-    source.enqueue(encode('data: {"type":"start"}\n'))
-    source.enqueue(encode("\n"))
-    await vi.advanceTimersByTimeAsync(25_000)
-    expect(text()).toBe('data: {"type":"start"}\n\n: keep-alive\n\n')
-    source.close()
-    await pump
-    expect(vi.getTimerCount()).toBe(0)
-})

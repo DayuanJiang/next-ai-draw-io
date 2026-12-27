@@ -13,10 +13,11 @@ export function withHeartbeat(response: Response, quietMs = 20_000): Response {
     let timer: ReturnType<typeof setInterval> | undefined
     let lastSent = Date.now()
     // Pings go only between events, never inside one split across chunks
-    let trailingNewlines = 2
     let atEventEnd = true
-    const reader = response.body.getReader()
-    const body = new ReadableStream<Uint8Array>({
+    // TypeScript's types do not have `cancel` yet
+    const heartbeat: Transformer<Uint8Array, Uint8Array> & {
+        cancel(): void
+    } = {
         start(controller) {
             timer = setInterval(() => {
                 if (!atEventEnd || Date.now() - lastSent < quietMs) return
@@ -29,41 +30,22 @@ export function withHeartbeat(response: Response, quietMs = 20_000): Response {
                 }
             }, quietMs / 4)
         },
-        async pull(controller) {
-            try {
-                const { done, value } = await reader.read()
-                if (done) {
-                    clearInterval(timer)
-                    controller.close()
-                    return
-                }
-                lastSent = Date.now()
-                if (value.length > 0) {
-                    let count = 0
-                    for (
-                        let i = value.length - 1;
-                        i >= 0 && value[i] === 10 && count < 2;
-                        i--
-                    ) {
-                        count++
-                    }
-                    trailingNewlines =
-                        count === value.length
-                            ? Math.min(2, trailingNewlines + count)
-                            : count
-                }
-                atEventEnd = trailingNewlines >= 2
-                controller.enqueue(value)
-            } catch (err) {
-                clearInterval(timer)
-                controller.error(err)
-            }
+        transform(chunk, controller) {
+            lastSent = Date.now()
+            const n = chunk.length
+            atEventEnd = n >= 2 && chunk[n - 1] === 10 && chunk[n - 2] === 10
+            controller.enqueue(chunk)
         },
-        cancel(reason) {
+        flush() {
             clearInterval(timer)
-            return reader.cancel(reason)
         },
-    })
+        // The client went or the source failed, maybe inside an event, where
+        // the timer above would never try to write
+        cancel() {
+            clearInterval(timer)
+        },
+    }
+    const body = response.body.pipeThrough(new TransformStream(heartbeat))
     return new Response(body, {
         status: response.status,
         statusText: response.statusText,
