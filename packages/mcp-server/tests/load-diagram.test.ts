@@ -34,11 +34,14 @@ describe("decompressPageContent", () => {
         expect(decompressPageContent(drawioCompress(MODEL_XML))).toBe(MODEL_XML)
     })
 
-    it("handles non-URI-encoded legacy payloads", () => {
-        const legacy = deflateRawSync(Buffer.from(MODEL_XML, "utf-8")).toString(
-            "base64",
+    it("preserves percent escapes in both legacy and URI-encoded pages", () => {
+        const xml = MODEL_XML.replace(
+            "Hello",
+            "https://example.org/a%2Fb?q=R%26D",
         )
-        expect(decompressPageContent(legacy)).toBe(MODEL_XML)
+        const legacy = deflateRawSync(xml).toString("base64")
+        expect(decompressPageContent(legacy)).toBe(xml)
+        expect(decompressPageContent(drawioCompress(xml))).toBe(xml)
     })
 
     it("returns null for garbage", () => {

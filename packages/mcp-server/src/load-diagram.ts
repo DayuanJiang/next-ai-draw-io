@@ -32,12 +32,10 @@ export function decompressPageContent(compressed: string): string | null {
             c.charCodeAt(0),
         )
         const inflated = inflateRaw(bytes, { to: "string" })
-        try {
-            return decodeURIComponent(inflated)
-        } catch {
-            // Not URI-encoded (older files) — the inflated text is the XML.
-            return inflated
-        }
+        // Older files deflate XML directly. Percent escapes inside that XML
+        // belong to the diagram, e.g. %26 in a link must not turn into "&".
+        if (inflated.trimStart().startsWith("<")) return inflated
+        return decodeURIComponent(inflated)
     } catch {
         return null
     }
