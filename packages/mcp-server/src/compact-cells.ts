@@ -30,17 +30,9 @@
  * expanding gives the same cells back, except that the data of embedded
  * pictures becomes a reference (embedded-images.ts).
  */
+import { findCells, replaceCells, TAG_ATTRS } from "./cell-blocks.ts"
 import { hideImageData } from "./embedded-images.ts"
 import { readAttributes, type TagAttribute } from "./xml-attributes.ts"
-
-// A whole mxCell: self-closing, or with its children (cells never nest)
-const CELL_BLOCK =
-    /<mxCell\b((?:[^<>"']|"[^"]*"|'[^']*')*?)\s*(?:\/>|>([\s\S]*?)<\/mxCell>)/g
-
-// CELL_BLOCK after the opening tag of the <object> or <UserObject> around
-// the cell, which holds the id of a cell with a link or custom data
-const WRAPPED_CELL_BLOCK =
-    /(?:<(?:UserObject|object)\b((?:[^<>"']|"[^"]*"|'[^']*')*?)\s*>\s*)?<mxCell\b((?:[^<>"']|"[^"]*"|'[^']*')*?)\s*(?:\/>|>([\s\S]*?)<\/mxCell>)/g
 
 // The cell's own geometry, as opposed to one inside its custom data
 const OWN_GEOMETRY =
@@ -115,13 +107,13 @@ export function rootAndLayersOf(xml: string): {
 } {
     const attrsOf = (text: string) =>
         new Map(readAttributes(text).map((a) => [a.name, a.value]))
-    const cells = Array.from(xml.matchAll(WRAPPED_CELL_BLOCK), (match) => {
-        const byName = attrsOf(match[2])
+    const cells = findCells(xml).map(({ attrs, body = "", end, wrapper }) => {
+        const byName = attrsOf(attrs)
         return {
-            id: (match[1] === undefined ? byName : attrsOf(match[1])).get("id"),
+            id: (wrapper ? attrsOf(wrapper.attrs) : byName).get("id"),
             byName,
-            body: match[3] ?? "",
-            end: match.index + match[0].length,
+            body,
+            end,
         }
     })
     const rootCell = cells.find(
@@ -153,14 +145,14 @@ export function defaultLayerOf(xml: string): string {
  * move one that an update replaces.
  */
 export function hasShapeWithoutPlace(xml: string): boolean {
-    return Array.from(xml.matchAll(CELL_BLOCK)).some(([, attrText, body]) => {
+    return findCells(xml).some(({ attrs, body = "" }) => {
         const byName = new Map(
-            readAttributes(attrText).map((a) => [a.name, a.value]),
+            readAttributes(attrs).map((a) => [a.name, a.value]),
         )
         return (
-            kindOf(byName, body ?? "") === "vertex" &&
+            kindOf(byName, body) === "vertex" &&
             ![...byName.keys()].some(isSize) &&
-            !OWN_GEOMETRY.test(body ?? "")
+            !OWN_GEOMETRY.test(body)
         )
     })
 }
@@ -190,24 +182,24 @@ const CELL_ATTRS = [
  * moved to the mxCell, unless that has the attribute itself.
  */
 function wrapperAttributesToCell(xml: string): string {
-    return xml.replace(
-        WRAPPED_CELL_BLOCK,
-        (block, wrapperText: string | undefined, cellText: string) => {
-            if (wrapperText === undefined) return block
-            const own = new Set(readAttributes(cellText).map((a) => a.name))
-            const outer = readAttributes(wrapperText)
-            const moved = outer.filter(
-                (a) => CELL_ATTRS.includes(a.name) && !own.has(a.name),
-            )
-            if (moved.length === 0) return block
-            const tag = block.startsWith("<UserObject")
-                ? "UserObject"
-                : "object"
-            const kept = outer.filter((a) => !moved.includes(a))
-            const cell = block.slice(block.indexOf("<mxCell"))
-            return `<${tag}${attributeText(kept)}>${cell.replace("<mxCell", `<mxCell${attributeText(moved)}`)}`
-        },
-    )
+    let result = ""
+    let at = 0
+    for (const { start, attrs, wrapper } of findCells(xml)) {
+        if (!wrapper) continue
+        const own = new Set(readAttributes(attrs).map((a) => a.name))
+        const outer = readAttributes(wrapper.attrs)
+        const moved = outer.filter(
+            (a) => CELL_ATTRS.includes(a.name) && !own.has(a.name),
+        )
+        if (moved.length === 0) continue
+        const tag = xml.startsWith("<UserObject", wrapper.start)
+            ? "UserObject"
+            : "object"
+        const kept = outer.filter((a) => !moved.includes(a))
+        result += `${xml.slice(at, wrapper.start)}<${tag}${attributeText(kept)}><mxCell${attributeText(moved)}`
+        at = start + "<mxCell".length
+    }
+    return result + xml.slice(at)
 }
 
 /**
@@ -217,84 +209,76 @@ function wrapperAttributesToCell(xml: string): string {
  */
 export function expandCompactCells(xml: string, layer = "1"): string {
     const cells = wrapperAttributesToCell(xml)
-    return cells.replace(
-        CELL_BLOCK,
-        (block, attrText: string, body?: string) => {
-            const attrs = readAttributes(attrText)
-            const byName = new Map(attrs.map((a) => [a.name, a.value]))
-            const size = attrs.filter((a) => isSize(a.name))
-            const inner = body ?? ""
-            const hasGeometry = OWN_GEOMETRY.test(inner)
-            const kind = kindOf(byName, inner)
-            // Root cells and anything else the model wrote in full are left alone
-            if (!kind) return block
-            const isEdge = kind === "edge"
-            const isVertex = kind === "vertex"
-            const complete =
-                size.length === 0 &&
-                byName.has(isEdge ? "edge" : "vertex") &&
-                byName.has("parent") &&
-                hasGeometry
-            if (complete) return block
+    return replaceCells(cells, (block, { attrs: attrText, body }) => {
+        const attrs = readAttributes(attrText)
+        const byName = new Map(attrs.map((a) => [a.name, a.value]))
+        const size = attrs.filter((a) => isSize(a.name))
+        const inner = body ?? ""
+        const hasGeometry = OWN_GEOMETRY.test(inner)
+        const kind = kindOf(byName, inner)
+        // Root cells and anything else the model wrote in full are left alone
+        if (!kind) return block
+        const isEdge = kind === "edge"
+        const isVertex = kind === "vertex"
+        const complete =
+            size.length === 0 &&
+            byName.has(isEdge ? "edge" : "vertex") &&
+            byName.has("parent") &&
+            hasGeometry
+        if (complete) return block
 
-            // The compact attributes become the geometry; when the cell has its
-            // own geometry already they stay as written, in case they mean
-            // something else to whoever wrote them
-            const consumed = !hasGeometry && isVertex
-            const rest = attrs.filter(
-                (a) =>
-                    !FIRST.includes(a.name) &&
-                    !LAST.includes(a.name) &&
-                    !(consumed && isSize(a.name)) &&
-                    !(isEdge && isSize(a.name)),
-            )
-            // Rebuilt in the usual order: id, value, style, the rest, then the
-            // flags and the connections
-            const ordered: [string, string][] = [
-                ...FIRST.flatMap((n): [string, string][] =>
-                    byName.has(n) ? [[n, byName.get(n) ?? ""]] : [],
-                ),
-                ...rest.map((a): [string, string] => [a.name, a.value]),
-                [isEdge ? "edge" : "vertex", "1"],
-                ["parent", byName.get("parent") ?? layer],
-                ...["source", "target"].flatMap((n): [string, string][] =>
-                    byName.has(n) ? [[n, byName.get(n) ?? ""]] : [],
-                ),
-            ]
-            const written = ordered.map(([n, v]) => attr(n, v)).join("")
-            let geometry = ""
-            if (!hasGeometry) {
-                if (isEdge) {
-                    geometry = '<mxGeometry relative="1" as="geometry"/>'
-                } else {
-                    // A model may end a number as it ends a style entry (h="19;").
-                    // draw.io reads 19 and writes 19 back, so the semicolon is
-                    // dropped here: left in, draw.io's copy of the cell would
-                    // differ from the saved one and look like a hand edit
-                    const get = (
-                        short: string,
-                        long: string,
-                        fallback: string,
-                    ) =>
-                        (
-                            byName.get(short) ??
-                            byName.get(long) ??
-                            fallback
-                        ).replace(/^(-?\d+(?:\.\d+)?);$/, "$1")
-                    geometry = `<mxGeometry${attr("x", get("x", "x", "0"))}${attr("y", get("y", "y", "0"))}${attr("width", get("w", "width", "120"))}${attr("height", get("h", "height", "60"))} as="geometry"/>`
-                }
+        // The compact attributes become the geometry; when the cell has its
+        // own geometry already they stay as written, in case they mean
+        // something else to whoever wrote them
+        const consumed = !hasGeometry && isVertex
+        const rest = attrs.filter(
+            (a) =>
+                !FIRST.includes(a.name) &&
+                !LAST.includes(a.name) &&
+                !(consumed && isSize(a.name)) &&
+                !(isEdge && isSize(a.name)),
+        )
+        // Rebuilt in the usual order: id, value, style, the rest, then the
+        // flags and the connections
+        const ordered: [string, string][] = [
+            ...FIRST.flatMap((n): [string, string][] =>
+                byName.has(n) ? [[n, byName.get(n) ?? ""]] : [],
+            ),
+            ...rest.map((a): [string, string] => [a.name, a.value]),
+            [isEdge ? "edge" : "vertex", "1"],
+            ["parent", byName.get("parent") ?? layer],
+            ...["source", "target"].flatMap((n): [string, string][] =>
+                byName.has(n) ? [[n, byName.get(n) ?? ""]] : [],
+            ),
+        ]
+        const written = ordered.map(([n, v]) => attr(n, v)).join("")
+        let geometry = ""
+        if (!hasGeometry) {
+            if (isEdge) {
+                geometry = '<mxGeometry relative="1" as="geometry"/>'
+            } else {
+                // A model may end a number as it ends a style entry (h="19;").
+                // draw.io reads 19 and writes 19 back, so the semicolon is
+                // dropped here: left in, draw.io's copy of the cell would
+                // differ from the saved one and look like a hand edit
+                const get = (short: string, long: string, fallback: string) =>
+                    (byName.get(short) ?? byName.get(long) ?? fallback).replace(
+                        /^(-?\d+(?:\.\d+)?);$/,
+                        "$1",
+                    )
+                geometry = `<mxGeometry${attr("x", get("x", "x", "0"))}${attr("y", get("y", "y", "0"))}${attr("width", get("w", "width", "120"))}${attr("height", get("h", "height", "60"))} as="geometry"/>`
             }
-            return `<mxCell${written}>${geometry}${inner}</mxCell>`
-        },
-    )
+        }
+        return `<mxCell${written}>${geometry}${inner}</mxCell>`
+    })
 }
+
+const PLAIN_GEOMETRY = new RegExp(`^<mxGeometry\\b(${TAG_ATTRS})/>$`)
 
 /** Attributes of a single self-closing mxGeometry, or null for anything else */
 function plainGeometry(body: string): Map<string, string> | null {
     const trimmed = body.trim()
-    const m = trimmed.match(
-        /^<mxGeometry\b((?:[^<>"']|"[^"]*"|'[^']*')*?)\s*\/>$/,
-    )
+    const m = trimmed.match(PLAIN_GEOMETRY)
     if (!m) return null
     const attrs = new Map(readAttributes(m[1]).map((a) => [a.name, a.value]))
     // Anything odd, such as a wrong "as", stays as written so folding and
@@ -313,7 +297,7 @@ function plainGeometry(body: string): Map<string, string> | null {
  */
 export function foldCells(input: string): string {
     const xml = hideImageData(input)
-    return xml.replace(CELL_BLOCK, (block, attrText: string, body?: string) => {
+    return replaceCells(xml, (block, { attrs: attrText, body }) => {
         if (body === undefined) return block
         const attrs = readAttributes(attrText)
         const byName = new Map(attrs.map((a) => [a.name, a.value]))

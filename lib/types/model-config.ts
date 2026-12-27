@@ -115,7 +115,7 @@ export function providerLabel(
     const address = (p: ProviderConfig, withPath: boolean) => {
         try {
             const { host, pathname } = new URL(p.baseUrl ?? "")
-            return withPath ? (host + pathname).replace(/\/+$/, "") : host
+            return withPath ? withoutTrailingSlashes(host + pathname) : host
         } catch {
             return ""
         }
@@ -177,16 +177,20 @@ export function findModelById(
     return flattenModels(config).find((m) => m.id === modelId)
 }
 
+/** Starts only at the first slash of a row: a long row would take long */
+export const withoutTrailingSlashes = (url: string) =>
+    url.replace(/(?<!\/)\/+$/, "")
+
 /**
  * A base URL the way the SDKs expect it: no spaces, no trailing slash, and
  * no endpoint path users often paste along (".../v1/chat/completions"),
  * which the SDK would append a second time.
  */
 export function normalizeBaseUrl(url: string): string {
-    return url
-        .trim()
-        .replace(/\/+$/, "")
-        .replace(/\/(?:chat\/completions|completions|messages|responses)$/, "")
+    return withoutTrailingSlashes(url.trim()).replace(
+        /\/(?:chat\/completions|completions|messages|responses)$/,
+        "",
+    )
 }
 
 /**

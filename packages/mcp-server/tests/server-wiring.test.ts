@@ -184,6 +184,15 @@ describe("MCP server wiring", () => {
         expect(instructions.length).toBeLessThanOrEqual(MAX_DESCRIPTION)
     })
 
+    it("marks as harmless only the tools that add something", async () => {
+        // Clients may run a tool with destructiveHint: false without asking.
+        // A tool that says nothing counts as one that changes things
+        const harmless = (await listTools())
+            .filter((tool) => tool.annotations?.destructiveHint === false)
+            .map((tool) => tool.name)
+        expect(harmless.sort()).toEqual(["add_page", "start_session"])
+    })
+
     it("serves a shape library without a session", async () => {
         const result = await callTool("get_shape_library", { library: "AWS4" })
         expect(result.isError).toBeFalsy()

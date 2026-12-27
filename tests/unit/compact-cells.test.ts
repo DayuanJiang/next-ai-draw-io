@@ -462,3 +462,20 @@ describe("a long-form cell missing its closing tag next to compact cells", () =>
         expect((prepared.xml.match(/<mxCell\b/g) || []).length).toBe(4)
     })
 })
+
+describe("attributes with names in other scripts", () => {
+    it("stay in the cell, and their text is not read as attributes", () => {
+        const cell = (rest: string) =>
+            `<mxCell id="2" parent="1" vertex="1" ${rest}/>`
+        for (const name of ["备注", "é-note", "note"]) {
+            const expanded = expandCompactCells(cell(`${name}="x='7'"`))
+            expect(expanded).toContain(`${name}="x='7'"`)
+            expect(expanded).toContain('<mxGeometry x="0"')
+        }
+    })
+
+    it("do not change the id of a layer", () => {
+        const layer = `<mxCell id="0"/><object id="Layer" 备注="id='Invoice'"><mxCell parent="0"/></object>`
+        expect(defaultLayerOf(layer)).toBe("Layer")
+    })
+})
