@@ -206,12 +206,16 @@ export function diffDiagrams(
 /** A label as plain text: labels can hold HTML; long ones are cut */
 export function plainLabel(text: string, max = 80): string {
     const plain = text
-        .replace(/<br\s*\/?>/gi, " ")
+        // Enter in draw.io's label editor starts a <div>, not a <br>
+        .replace(/<(?:br|\/?(?:div|p|li|h[1-6]|tr|td|th))\b[^>]*>/gi, " ")
         .replace(/<[^>]+>/g, "")
         .replace(/&nbsp;/g, " ")
-        .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        // Last, so a label that shows "&lt;" is not decoded twice
+        .replace(/&amp;/g, "&")
         .replace(/\s+/g, " ")
         .trim()
     return plain.length > max ? `${plain.slice(0, max)}…` : plain

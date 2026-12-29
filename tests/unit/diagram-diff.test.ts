@@ -5,6 +5,7 @@ import {
     diffDiagrams,
     EMPTY_SUMMARY,
     isSameDocument,
+    plainLabel,
 } from "@/lib/diagram-diff"
 
 const doc = (cells: string) =>
@@ -254,6 +255,28 @@ describe("cellLabels", () => {
         expect(cellLabels(doc(wrapped + labelled), ["u1", "e2", "l"])).toEqual([
             "Linked",
         ])
+    })
+})
+
+describe("plainLabel", () => {
+    it("keeps the lines of a label apart", () => {
+        expect(plainLabel("Web<br>server")).toBe("Web server")
+        expect(plainLabel("Web<div>server</div>")).toBe("Web server")
+        expect(plainLabel('<p style="margin:0">Web</p><p>server</p>')).toBe(
+            "Web server",
+        )
+        expect(plainLabel("<ul><li>One</li><li>Two</li></ul>")).toBe("One Two")
+    })
+
+    it("keeps a word with formatting inside it whole", () => {
+        expect(plainLabel("data<b>base</b>")).toBe("database")
+    })
+
+    it("decodes each entity once", () => {
+        expect(plainLabel("Say &quot;hi&quot; &amp; it&#39;s &lt;b&gt;")).toBe(
+            'Say "hi" & it\'s <b>',
+        )
+        expect(plainLabel("Escape &amp;lt;")).toBe("Escape &lt;")
     })
 })
 
