@@ -125,6 +125,16 @@ describe("reservedIdError", () => {
                 `<UserObject id="1" label="Docs"><mxCell vertex="1" parent="1"><mxGeometry as="geometry"/></mxCell></UserObject>`,
             ),
         ).toMatch(/"0" and "1"/)
+        expect(
+            reservedIdError(
+                '<object id="1" 备注="网关"><mxCell x="40" y="40" w="120" h="60"/></object>',
+            ),
+        ).toMatch(/"0" and "1"/)
+        expect(
+            reservedIdError(
+                '<mxCell id="1" 备注="起点" value="a > b" x="40" y="40" w="120" h="60"/>',
+            ),
+        ).toMatch(/"0" and "1"/)
         // Other attributes ending in id, and id text inside a label
         expect(
             reservedIdError(

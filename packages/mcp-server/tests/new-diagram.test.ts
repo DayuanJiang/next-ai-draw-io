@@ -78,6 +78,22 @@ describe("isMxCellXmlComplete", () => {
             <mxCell id="3" value="B" vertex="1" parent="1"/>`
         expect(isMxCellXmlComplete(xml)).toBe(true)
     })
+
+    it("requires the closing tag of an object wrapper", () => {
+        const closed =
+            '<object id="2" label="Web"><mxCell style="rounded=1;" x="40" y="40" w="120" h="60"/></object>'
+        const cutObj =
+            '<object id="2" label="Web"><mxCell style="rounded=1;" x="40" y="40" w="120" h="60"/>'
+        const cutUser =
+            '<UserObject id="2" label="Docs"><mxCell vertex="1" parent="1"><mxGeometry as="geometry"/></mxCell>'
+        expect(isMxCellXmlComplete(closed)).toBe(true)
+        expect(isMxCellXmlComplete(cutObj)).toBe(false)
+        expect(isMxCellXmlComplete(cutUser)).toBe(false)
+        expect(truncatedCellError(cutObj)).toContain("cut off")
+        expect(truncatedCellError('<object id="2" label="Web')).toContain(
+            "cut off",
+        )
+    })
 })
 
 describe("prepareNewDiagram with cut-off output", () => {
@@ -202,6 +218,16 @@ describe("truncation check with named styles and compact cells", () => {
         )
         expect(full.ok).toBe(true)
         if (full.ok) expect(full.xml).toContain('<mxCell id="3" value="B"')
+    })
+
+    it("closes a slashless compact cell inside or before <object>", () => {
+        const inside =
+            '<object id="2" label="Web" ip="10.0.0.5"><mxCell style="rounded=1;" x="40" y="40" w="120" h="60"></object>'
+        const before =
+            '<mxCell id="2" value="A" x="40" y="40" w="120" h="60"><object id="3" label="B" ip="10.0.0.6"><mxCell x="240" y="40" w="120" h="60"/></object>'
+        expect(isMxCellXmlComplete(inside)).toBe(true)
+        expect(prepareNewDiagram(inside).ok).toBe(true)
+        expect(prepareNewDiagram(before).ok).toBe(true)
     })
 
     it("reports output cut right after the opening tag of an edge in the long form", () => {
@@ -354,6 +380,15 @@ describe("a full page without the root cells", () => {
             if (!out.ok) return
             expect(out.xml).toContain(
                 `${ROOT_CELLS}<mxCell id="2" value="A" vertex="1" parent="1" style="whiteSpace=wrap;html=1;">`,
+            )
+        }
+        const wrappedRoot = prepareNewDiagram(
+            `<mxGraphModel><root><UserObject id="r0" label="" owner="ops"><mxCell/></UserObject>${shape}</root></mxGraphModel>`,
+        )
+        expect(wrappedRoot.ok).toBe(true)
+        if (wrappedRoot.ok) {
+            expect(wrappedRoot.xml).toContain(
+                '<UserObject id="r0" label="" owner="ops"><mxCell/></UserObject><mxCell id="1" parent="r0"/>',
             )
         }
     })

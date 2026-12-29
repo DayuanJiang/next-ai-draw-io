@@ -49,7 +49,11 @@ export function extractCompleteMxCells(xml: string | undefined | null): string {
     if (!xml) return ""
 
     return findCells(xml)
-        .map(({ start, end }) => xml.slice(start, end))
+        .flatMap(({ start, end, wrapper }) => {
+            if (!wrapper) return [xml.slice(start, end)]
+            if (!wrapper.end) return []
+            return [xml.slice(wrapper.start, wrapper.end)]
+        })
         .join("\n")
 }
 
