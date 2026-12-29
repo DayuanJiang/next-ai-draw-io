@@ -129,6 +129,14 @@ describe("isPrivateUrl", () => {
         lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }])
         expect(await blockedUrlReason("https://example.com/")).toBeNull()
     })
+
+    it("blocks when DNS returns an empty address list", async () => {
+        lookupMock.mockResolvedValue([])
+        expect(await blockedUrlReason("http://empty-dns.example/")).toBe(
+            "unresolved",
+        )
+        expect(await isPrivateUrl("http://empty-dns.example/")).toBe(true)
+    })
 })
 
 describe("publicOnlyLookup (the lookup of the connection itself)", () => {
@@ -171,6 +179,14 @@ describe("publicOnlyLookup (the lookup of the connection itself)", () => {
         const failure = new Error("ENOTFOUND")
         lookupMock.mockRejectedValue(failure)
         expect((await connect(true))[0]).toBe(failure)
+    })
+
+    it("reports an error instead of crashing when DNS returns an empty list", async () => {
+        lookupMock.mockResolvedValue([])
+        const [errSingle] = await connect(false)
+        expect(String(errSingle)).toMatch(/did not resolve/)
+        const [errAll] = await connect(true)
+        expect(String(errAll)).toMatch(/did not resolve/)
     })
 })
 
@@ -323,5 +339,87 @@ describe("redirectGuardedFetch with the quota on", () => {
     it("is not used without the quota", () => {
         vi.stubEnv("DYNAMODB_QUOTA_TABLE", undefined)
         expect(redirectGuardedFetch()).toBeUndefined()
+    })
+
+    it("preserves method, headers, and replayable body when given a Request object and strips credentials cross-origin", async () => {
+        const seenBodies: string[] = []
+        const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+            seenBodies.push(await new Response(init?.body).text())
+            if (String(url) === "https://proxy.example/v1/chat") {
+                return new Response(null, {
+                    status: 307,
+                    headers: { location: "https://other.example/v1/chat" },
+                })
+            }
+            return new Response("ok")
+        })
+        vi.stubGlobal("fetch", fetchMock)
+        const req = new Request("https://proxy.example/v1/chat", {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer user-key",
+                "Content-Type": "application/json",
+            },
+            body: '{"hi":1}',
+        })
+        const res = await redirectGuardedFetch()?.(req)
+        expect(await res?.text()).toBe("ok")
+
+        const hop0 = (
+            fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+        )[1]
+        const hop1 = (
+            fetchMock.mock.calls[1] as unknown as [string, RequestInit]
+        )[1]
+        expect(hop0.method).toBe("POST")
+        expect(new Headers(hop0.headers).get("authorization")).toBe(
+            "Bearer user-key",
+        )
+        expect(seenBodies).toEqual(['{"hi":1}', '{"hi":1}'])
+        expect((hop0 as Record<string, unknown>).dispatcher).toBe(
+            publicOnlyDispatcher,
+        )
+        expect(hop1.method).toBe("POST")
+        expect(new Headers(hop1.headers).get("authorization")).toBeNull()
+        expect(new Headers(hop1.headers).get("content-type")).toBe(
+            "application/json",
+        )
+        expect((hop1 as Record<string, unknown>).dispatcher).toBe(
+            publicOnlyDispatcher,
+        )
+    })
+
+    it("does not exempt an unresolved origin from private redirect blocking", async () => {
+        lookupMock.mockResolvedValue([])
+        vi.stubGlobal(
+            "fetch",
+            answers({
+                "https://flaky-dns.invalid/v1/chat": new Response(null, {
+                    status: 307,
+                    headers: { location: "http://127.0.0.1:11434/api/chat" },
+                }),
+            }),
+        )
+        await expect(
+            redirectGuardedFetch()?.("https://flaky-dns.invalid/v1/chat", {
+                method: "POST",
+                body: "{}",
+            }),
+        ).rejects.toThrow(/private addresses/)
+    })
+
+    it("does not follow non-redirect 3xx responses such as 304 Not Modified", async () => {
+        const fetchMock = answers({
+            "https://proxy.example/v1/chat": new Response(null, {
+                status: 304,
+                headers: { location: "http://127.0.0.1/internal" },
+            }),
+        })
+        vi.stubGlobal("fetch", fetchMock)
+        const res = await redirectGuardedFetch()?.(
+            "https://proxy.example/v1/chat",
+        )
+        expect(res?.status).toBe(304)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 })
