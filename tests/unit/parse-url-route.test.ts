@@ -163,6 +163,25 @@ describe("POST /api/parse-url", () => {
         }
     })
 
+    it("names a plain text file with its decoded file name", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(
+                async () =>
+                    new Response("# Notes", {
+                        headers: { "content-type": "text/markdown" },
+                    }),
+            ),
+        )
+        const titleOf = async (path: string) =>
+            (await (await post(`https://raw.example.com/${path}`)).json()).title
+        expect(await titleOf("说明.md")).toBe("说明.md")
+        expect(await titleOf("release%20notes.md")).toBe("release notes.md")
+        // A malformed escape or a line break stays as it came
+        expect(await titleOf("100%.md")).toBe("100%.md")
+        expect(await titleOf("a%0Ab.md")).toBe("a%0Ab.md")
+    })
+
     it("does not take a meta tag in a Markdown file for the file's encoding", async () => {
         // A UTF-8 tutorial served without a charset, with an HTML example
         const tutorial =

@@ -44,6 +44,18 @@ function detectCharset(
     }
 }
 
+// The file's name in a URL's path, as people read it: "%E8%AF%B4%E6%98%8E.md"
+// is "说明.md". A malformed escape or a control character keeps the raw name.
+function fileNameOf(url: string): string {
+    const raw = new URL(url).pathname.split("/").pop() ?? ""
+    try {
+        const name = decodeURIComponent(raw)
+        return /\p{Cc}/u.test(name) ? raw : name.trim()
+    } catch {
+        return raw
+    }
+}
+
 // A failure the user can act on carries a `code`, and the numbers that go
 // with it: the page shows its own text for the code (dict.url.errors), in
 // its language. `error` is for other callers and the logs.
@@ -197,8 +209,7 @@ export async function POST(req: Request) {
         let title: string | undefined
         let markdown: string | undefined
         if (plainText) {
-            // The file's name
-            title = new URL(pageUrl).pathname.split("/").pop()
+            title = fileNameOf(pageUrl)
             markdown = body
         } else {
             // extractFromHtml throws (not returns null) on empty/non-HTML
