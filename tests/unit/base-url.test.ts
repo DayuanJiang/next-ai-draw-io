@@ -64,11 +64,22 @@ describe("ollamaApiUrl", () => {
             "http://localhost:11434/api/",
             "http://localhost:11434/v1",
             "http://localhost:11434/v1/chat/completions",
+            "http://localhost:11434/api/chat",
+            "http://localhost:11434/api/chat/",
+            "http://localhost:11434/api/generate",
+            "http://localhost:11434/api/tags",
         ]) {
             expect(ollamaApiUrl(url)).toBe("http://localhost:11434/api")
         }
         expect(ollamaApiUrl("https://ollama.com/api")).toBe(
             "https://ollama.com/api",
+        )
+        expect(
+            chatRequestUrl("ollama", "http://localhost:11434/api/chat"),
+        ).toBe("http://localhost:11434/api/chat")
+        // A proxy path that only ends in /chat stays
+        expect(ollamaApiUrl("https://proxy.example.com/chat")).toBe(
+            "https://proxy.example.com/chat/api",
         )
     })
 })

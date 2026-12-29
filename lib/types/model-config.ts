@@ -196,10 +196,15 @@ export function normalizeBaseUrl(url: string): string {
 /**
  * Ollama's native API root, which the SDK appends /chat to and the model
  * list /tags. Users often enter the server address ("http://localhost:11434")
- * or its OpenAI-compatible one (".../v1"); both get /api.
+ * or its OpenAI-compatible one (".../v1"); both get /api. A pasted native
+ * endpoint from Ollama's examples (".../api/chat") is dropped the same way.
  */
 export function ollamaApiUrl(baseUrl: string): string {
-    return `${normalizeBaseUrl(baseUrl).replace(/\/(?:api|v1)$/, "")}/api`
+    const root = normalizeBaseUrl(baseUrl).replace(
+        /\/(?:api(?:\/(?:chat|generate|tags))?|v1)$/,
+        "",
+    )
+    return `${root}/api`
 }
 
 /**
