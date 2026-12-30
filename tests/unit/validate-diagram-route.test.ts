@@ -21,20 +21,39 @@ const RESULT = {
 
 // A vision model that answers with the result as JSON text; told to wait,
 // it answers only once its call is aborted; missing, the server has none
-const model = vi.hoisted(() => ({ waitForAbort: false, missing: false }))
+const model = vi.hoisted(() => ({
+    waitForAbort: false,
+    missing: false,
+    exhaustThinking: false,
+    lastOptions: null as Record<string, any> | null,
+}))
 vi.mock("@/lib/ai-providers", () => ({
     getValidationModel: () => {
         if (model.missing) throw new Error("No validation model configured.")
         return new MockLanguageModelV3({
-            doGenerate: (async (options: { abortSignal?: AbortSignal }) => {
+            doGenerate: (async (options: Record<string, any>) => {
+                model.lastOptions = options
                 if (model.waitForAbort) {
-                    const signal = options.abortSignal
+                    const signal = options.abortSignal as
+                        | AbortSignal
+                        | undefined
                     await new Promise((_, reject) => {
                         if (signal?.aborted) reject(signal.reason)
                         signal?.addEventListener("abort", () =>
                             reject(signal.reason),
                         )
                     })
+                }
+                if (model.exhaustThinking) {
+                    return {
+                        content: [],
+                        finishReason: { unified: "length", raw: "max_tokens" },
+                        usage: {
+                            inputTokens: { total: 500 },
+                            outputTokens: { total: 4096 },
+                        },
+                        warnings: [],
+                    }
                 }
                 return {
                     content: [{ type: "text", text: JSON.stringify(RESULT) }],
@@ -94,10 +113,13 @@ const post = (signal?: AbortSignal) =>
 afterEach(() => {
     model.waitForAbort = false
     model.missing = false
+    model.exhaustThinking = false
+    model.lastOptions = null
     quota.enabled = false
     quota.allowed = true
     quota.checks = []
     quota.recorded = []
+    vi.restoreAllMocks()
 })
 
 describe("the quota", () => {
@@ -126,6 +148,22 @@ describe("POST /api/validate-diagram", () => {
         const res = await validateDiagram(post())
         expect(res.headers.get("content-type")).toContain("application/json")
         expect(await res.json()).toEqual(RESULT)
+        expect(model.lastOptions?.maxOutputTokens).toBeGreaterThanOrEqual(4096)
+    })
+
+    it("logs finishReason and usage and records quota tokens when thinking exhausts maxOutputTokens", async () => {
+        quota.enabled = true
+        model.exhaustThinking = true
+        const errSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+
+        const res = await validateDiagram(post())
+        expect(res.status).toBe(503)
+        expect(await res.json()).toMatchObject({ code: "checkFailed" })
+        expect(quota.recorded).toEqual([4596])
+        expect(errSpy).toHaveBeenCalled()
+        const logged = JSON.stringify(errSpy.mock.calls)
+        expect(logged).toContain("length")
+        expect(logged).toContain("4596")
     })
 
     it("ends its model call when the request is aborted", async () => {
