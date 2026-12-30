@@ -2087,7 +2087,7 @@ registerTool(
     {
         title: "Delete page",
         description:
-            "Delete a page (tab) from the current diagram. At least one of page_id / page_name / page_index is required. Refuses to delete the last remaining page — the editor needs at least one tab.",
+            "Delete a page (tab) by page_id, page_name, or page_index. For unnamed pages, use page_id or the current page_index because generated Page-N names shift after a deletion. Refuses to delete the last remaining page.",
         inputSchema: {
             ...pageSelectorSchema,
         },

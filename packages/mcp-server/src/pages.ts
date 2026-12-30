@@ -391,6 +391,17 @@ export function deletePageFromDoc(
     if (!found) {
         return { ok: false, reason: "Page not found" }
     }
+    // Deleting a tab shifts the generated Page-N names of later tabs.
+    if (
+        !selector.page_id &&
+        selector.page_name &&
+        !attr(found.element, "name")
+    ) {
+        return {
+            ok: false,
+            reason: "Cannot delete by a generated page name. Use page_id from list_pages or the current page_index",
+        }
+    }
     if (listPagesFromDoc(doc).length <= 1) {
         return { ok: false, reason: "Cannot delete the only remaining page" }
     }
