@@ -218,6 +218,40 @@ describe("diffDiagrams", () => {
         expect(diff.touchedIds.sort()).toEqual(["a", "c", "e"])
     })
 
+    it("counts only removals when the compared page was deleted", () => {
+        const kept = pageOf("p1", box("a") + box("b"))
+        const removed = pageOf(
+            "p2",
+            box("a", "other") + box("c") + edge("e", "a", "c"),
+        )
+        const diff = diffDiagrams(file(kept, removed), file(kept), "p2")
+        expect(diff.summary).toEqual({
+            ...EMPTY_SUMMARY,
+            shapesRemoved: 2,
+            edgesRemoved: 1,
+        })
+        expect(diff.touchedIds).toEqual([])
+        expect(diff.fromScratch).toBe(false)
+    })
+
+    it("still compares the first pages for an id neither file has", () => {
+        const diff = diffDiagrams(doc(box("a")), doc(box("b")), "unknown")
+        expect(diff.summary).toEqual({
+            ...EMPTY_SUMMARY,
+            shapesAdded: 1,
+            shapesRemoved: 1,
+        })
+        expect(diff.touchedIds).toEqual(["b"])
+    })
+
+    it("compares a bare model to the first page for an unknown id", () => {
+        const model =
+            "<mxGraphModel><root>" + box("a") + "</root></mxGraphModel>"
+        expect(diffDiagrams(model, doc(box("a")), "unknown").summary).toEqual(
+            EMPTY_SUMMARY,
+        )
+    })
+
     it("reads compressed pages", () => {
         const xml = file(packedPage("p1", box("a") + box("b")))
         expect(diffDiagrams("", xml).summary.shapesAdded).toBe(2)

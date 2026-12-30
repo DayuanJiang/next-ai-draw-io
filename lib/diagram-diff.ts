@@ -42,12 +42,13 @@ interface CellInfo {
  * A page's mxGraphModel element, whatever wrapper the XML has: the page
  * with this id, else the first
  */
-function pageModel(xml: string, pageId?: string | null): Element | null {
+function pageModel(xml: string, pageId?: string | null) {
     const doc = parseXml(xml)
-    if (!doc) return null
-    const diagram = pageElement(doc, pageId)
-    if (diagram) return modelOfPage(diagram)
-    return doc.querySelector("mxGraphModel") ?? doc.documentElement
+    const diagram = doc && pageElement(doc, pageId)
+    const model = diagram
+        ? modelOfPage(diagram)
+        : (doc?.querySelector("mxGraphModel") ?? doc?.documentElement ?? null)
+    return { model, diagram }
 }
 
 // Values draw.io leaves out when it saves: the model may write them
@@ -138,12 +139,9 @@ function cellsIn(model: Element | null) {
  * whatever their ids are (a file made in draw.io can name its root other
  * than "0"); the MCP server counts the same way (countChanges)
  */
-function collectCells(
-    xml: string,
-    pageId?: string | null,
-): Map<string, CellInfo> {
+function collectCells(model: Element | null): Map<string, CellInfo> {
     const cells = new Map<string, CellInfo>()
-    for (const { id, cell, node } of cellsIn(pageModel(xml, pageId))) {
+    for (const { id, cell, node } of cellsIn(model)) {
         const isEdge = cell.getAttribute("edge") === "1"
         if (!isEdge && cell.getAttribute("vertex") !== "1") continue
         cells.set(id, {
@@ -154,32 +152,25 @@ function collectCells(
     return cells
 }
 
-/** The document has pages, and none with this id */
-function lacksPage(xml: string, pageId: string): boolean {
-    const doc = parseXml(xml)
-    const diagrams = doc ? Array.from(doc.getElementsByTagName("diagram")) : []
-    return (
-        diagrams.length > 0 &&
-        !diagrams.some((diagram) => diagram.getAttribute("id") === pageId)
-    )
-}
-
 /**
- * What changed on one page (the first when no id is given). A page the
- * document before did not have is new: all of its cells were added (it is
- * not compared with the first page).
+ * Compare the requested page. Fall back to the first page if neither file
+ * has that id. If only one does, the page was added or removed, so the
+ * other file's first page must not contribute any cells.
  */
 export function diffDiagrams(
     beforeXml: string,
     afterXml: string,
     pageId?: string | null,
 ): DiagramDiff {
-    const isNewPage =
-        !!pageId && lacksPage(beforeXml, pageId) && !lacksPage(afterXml, pageId)
-    const before = isNewPage
-        ? new Map<string, CellInfo>()
-        : collectCells(beforeXml, pageId)
-    const after = collectCells(afterXml, pageId)
+    const oldPage = pageModel(beforeXml, pageId)
+    const newPage = pageModel(afterXml, pageId)
+    const compareById = pageId && oldPage.diagram && newPage.diagram
+    const hadPage =
+        compareById && oldPage.diagram?.getAttribute("id") === pageId
+    const hasPage =
+        compareById && newPage.diagram?.getAttribute("id") === pageId
+    const before = collectCells(hasPage && !hadPage ? null : oldPage.model)
+    const after = collectCells(hadPage && !hasPage ? null : newPage.model)
     const summary: ChangeSummary = { ...EMPTY_SUMMARY }
     const touchedIds: string[] = []
 
@@ -227,7 +218,7 @@ export function cellLabels(
     ids: string[],
     pageId?: string | null,
 ): string[] {
-    const cells = cellsIn(pageModel(xml, pageId))
+    const cells = cellsIn(pageModel(xml, pageId).model)
     const edges = new Set(
         cells
             .filter(({ cell }) => cell.getAttribute("edge") === "1")
