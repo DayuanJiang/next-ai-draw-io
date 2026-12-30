@@ -48,7 +48,12 @@ export function loadSettings(): Record<string, string> {
             /* turbopackIgnore: true */ getSettingsPath(),
             "utf8",
         )
-        const parsed = JSON.parse(raw) as SettingsFile
+        // Notepad and some editors save UTF-8 with a BOM. JSON.parse rejects
+        // that leading character, and the catch below would then ignore every
+        // saved setting.
+        const parsed = JSON.parse(
+            raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw,
+        ) as SettingsFile
         // Keep only string values — a hand-edited or corrupted file could
         // hold null/arrays/numbers that would otherwise be overlaid onto
         // process.env and coerce to junk like "[object Object]".
