@@ -304,12 +304,18 @@ export async function importTemplates(
     let imported = 0
     let skipped = 0
 
+    // Saved templates keep the trimmed title and prompt, so the duplicate
+    // check has to use the same text. Comparing the raw import would store
+    // " Flow " beside an existing "Flow".
+    const templateKey = (title: string, prompt: string) =>
+        `${title.trim()}|||${prompt.trim()}`
+
     const existingKeys = new Set(
-        existingTemplates.map((t) => `${t.title}|||${t.prompt}`),
+        existingTemplates.map((t) => templateKey(t.title, t.prompt)),
     )
 
     for (const t of templates) {
-        const key = `${t.title}|||${t.prompt}`
+        const key = templateKey(t.title, t.prompt)
         if (existingKeys.has(key)) {
             skipped++
             continue
