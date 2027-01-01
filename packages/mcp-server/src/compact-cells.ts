@@ -113,7 +113,7 @@ export function rootAndLayersOf(xml: string): {
             id: (wrapper ? attrsOf(wrapper.attrs) : byName).get("id"),
             byName,
             body,
-            end,
+            end: wrapper?.end ?? end,
         }
     })
     const rootCell = cells.find(

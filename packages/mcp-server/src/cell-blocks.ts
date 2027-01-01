@@ -16,7 +16,7 @@ export interface CellBlock {
     body?: string
     /** The <object> or <UserObject> tag around it, which holds the id of a
      * cell with a link or custom data */
-    wrapper?: { start: number; attrs: string }
+    wrapper?: { start: number; end?: number; attrs: string }
 }
 
 // A quoted value may hold "<" and ">", but not the start of another cell:
@@ -30,6 +30,8 @@ export const TAG_ATTRS = `[^<>"']*(?:(?:${quoted('"')}|${quoted("'")})[^<>"']*)*
 const CELL_TAG = `<mxCell\\b(${TAG_ATTRS})>`
 const CELL_END = "</mxCell>"
 const WRAPPER = new RegExp(`^<(?:UserObject|object)\\b(${TAG_ATTRS})>\\s*$`)
+const USER_OBJECT_END = /\s*<\/UserObject\s*>/y
+const OBJECT_END = /\s*<\/object\s*>/y
 
 /** The complete cells in document order (cells never nest) */
 export function findCells(xml: string): CellBlock[] {
@@ -48,28 +50,42 @@ export function findCells(xml: string): CellBlock[] {
             if (close === -1) continue
         }
         const end = selfClosing ? tagEnd : close + CELL_END.length
+        const wrapper = wrapperBefore(xml, previousEnd, m.index, end)
         cells.push({
             start: m.index,
             end,
             attrs: selfClosing ? m[1].slice(0, -1) : m[1],
             body: selfClosing ? undefined : xml.slice(tagEnd, close),
-            wrapper: wrapperBefore(xml, previousEnd, m.index),
+            wrapper,
         })
-        previousEnd = end
-        tag.lastIndex = end
+        previousEnd = wrapper?.end ?? end
+        tag.lastIndex = previousEnd
     }
     return cells
 }
 
 /** The wrapper's tag when it is the last thing before a cell */
-function wrapperBefore(xml: string, from: number, cellStart: number) {
+function wrapperBefore(
+    xml: string,
+    from: number,
+    cellStart: number,
+    cellEnd: number,
+) {
     const before = xml.slice(from, cellStart)
     const at = Math.max(
         before.lastIndexOf("<UserObject"),
         before.lastIndexOf("<object"),
     )
     const attrs = at === -1 ? undefined : before.slice(at).match(WRAPPER)?.[1]
-    return attrs === undefined ? undefined : { start: from + at, attrs }
+    if (attrs === undefined || attrs.endsWith("/")) return undefined
+    const start = from + at
+    const close = xml.startsWith("<UserObject", start)
+        ? USER_OBJECT_END
+        : OBJECT_END
+    close.lastIndex = cellEnd
+    const closed = close.exec(xml)
+    const end = closed ? close.lastIndex : undefined
+    return { start, end, attrs }
 }
 
 /** The XML with each complete cell replaced by what `replace` returns */

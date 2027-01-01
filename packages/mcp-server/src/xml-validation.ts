@@ -486,7 +486,7 @@ export function repairNumberQuotes(xml: string): string {
  */
 export function closeSlashlessCells(xml: string): string {
     return xml.replace(
-        /<mxCell\b((?:\s+[\w:.-]+="[^"]*")*)\s*>(?=\s*(?:<mxCell\b|<mxStyle\b|<\/root>|$))/g,
+        /<mxCell\b((?:\s+[^\s"'<>/=]+="[^"]*")*)\s*>(?=\s*(?:<mxCell\b|<mxStyle\b|<\/?(?:UserObject|object)\b|<\/root>|$))/g,
         (tag, attrText: string, offset: number) =>
             /\s(?:x|y|w|h|width|height|source|target)="/.test(attrText) &&
             !(

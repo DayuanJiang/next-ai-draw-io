@@ -2,6 +2,7 @@
  * A whole new diagram written by the model, for the create_new_diagram tool
  * and the web app's display_diagram tool.
  */
+import { TAG_ATTRS } from "./cell-blocks.ts"
 import {
     defaultLayerOf,
     expandCompactCells,
@@ -46,6 +47,14 @@ export type NewDiagram =
       }
     | { ok: false; error: string }
 
+const CELL_OR_WRAPPER_TAG = new RegExp(
+    `<(mxCell|UserObject|object)\\b(${TAG_ATTRS})>`,
+    "g",
+)
+const WRAPPER_BEFORE_CELL = new RegExp(
+    `^<(UserObject|object)\\b(${TAG_ATTRS})>\\s*$`,
+)
+
 /**
  * Bare cells get the root cells "0" and "1". A shape or edge with one of
  * these ids would be renamed as a duplicate, breaking its edges. Its id may
@@ -56,9 +65,7 @@ export function reservedIdError(input: string): string | null {
     if (/<(mxGraphModel|mxfile)\b/.test(input)) return null
     // Each opening tag with its attributes; quoted values are read as a
     // whole, so text such as label="id='1'" is not an attribute
-    const tags = input.matchAll(
-        /<(mxCell|UserObject|object)\b((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*\/?>/g,
-    )
+    const tags = input.matchAll(CELL_OR_WRAPPER_TAG)
     for (const [, tag, attrText] of tags) {
         const attrs = new Map(
             readAttributes(attrText).map((a) => [a.name, a.value]),
@@ -126,7 +133,24 @@ export function isMxCellXmlComplete(xml: string): boolean {
     // Check what comes after the last valid ending
     // For />: add 2 chars, for </mxCell>: add 9 chars
     const endOffset = lastMxCellClose > lastSelfClose ? 9 : 2
-    const suffix = trimmed.slice(lastValidEnd + endOffset)
+    let suffix = trimmed.slice(lastValidEnd + endOffset)
+
+    // When the last mxCell sits inside an <object> or <UserObject> wrapper,
+    // that wrapper's closing tag must follow before the output is complete
+    const before = trimmed.slice(0, lastCellStart)
+    const wrapperAt = Math.max(
+        before.lastIndexOf("<UserObject"),
+        before.lastIndexOf("<object"),
+    )
+    if (wrapperAt !== -1) {
+        const wrapper = before.slice(wrapperAt).match(WRAPPER_BEFORE_CELL)
+        if (wrapper && !wrapper[2].endsWith("/")) {
+            const close = new RegExp(`^\\s*</${wrapper[1]}\\s*>`)
+            const closed = suffix.match(close)
+            if (!closed) return false
+            suffix = suffix.slice(closed[0].length)
+        }
+    }
 
     // If suffix is empty or only contains closing tags (any provider's wrapper) or whitespace, it's complete
     // This regex matches any sequence of closing XML tags like </foo>, </bar>, </｜DSML｜xyz>
@@ -146,8 +170,8 @@ export function truncatedCellError(input: string): string | null {
         .replace(/<!--[\s\S]*?-->/g, "")
         .replace(/<\/([a-zA-Z][a-zA-Z0-9]*)\s*\/>/g, "</$1>")
     // No cell at all: the validator's message fits better
-    if (!/<mxCell\b/.test(stripped) || isMxCellXmlComplete(stripped))
-        return null
+    const hasCell = /<(?:mxCell|UserObject|object)\b/.test(stripped)
+    if (!hasCell || isMxCellXmlComplete(stripped)) return null
     return `The XML ends inside an unfinished mxCell, so the output was probably cut off. Nothing was drawn. It ended with:\n${input.slice(-300)}\nResend the complete diagram, or send the first cells now and add the remaining cells with edit_diagram add operations.`
 }
 

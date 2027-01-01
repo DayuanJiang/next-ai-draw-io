@@ -57,6 +57,18 @@ describe("extractCompleteMxCells", () => {
             '<mxCell id="2" vertex="1" parent="1"/>',
         )
     })
+
+    it("keeps complete wrappers and drops unclosed ones", () => {
+        const first =
+            '<object id="2" label="Web" ip="10.0.0.5"><mxCell style="rounded=1;" x="40" y="40" w="120" h="60"/></object>'
+        const second =
+            '<UserObject id="3" label="Docs" link="https://example.com"><mxCell vertex="1" parent="1"><mxGeometry as="geometry"/></mxCell></UserObject>'
+        const cut =
+            '<object id="4" label="DB"><mxCell style="rounded=1;" x="240" y="40" w="120" h="60"/>'
+        expect(extractCompleteMxCells(`${first}\n${second}\n${cut}`)).toBe(
+            `${first}\n${second}`,
+        )
+    })
 })
 
 describe("formatXML", () => {
