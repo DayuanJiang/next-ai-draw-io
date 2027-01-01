@@ -13,6 +13,11 @@
 
 Replace `{icon_name}` with any icon name from the list below.
 
+A few icons have no `v6` file, so put another version in their URL:
+
+- `/v1/` for `calendar_month`, `checklist`, `dark_mode`, `edit_note`, `light_mode`, `savings`, `tips_and_updates`, `water_drop`
+- `/v8/` for `auto_awesome`, `auto_stories`, `notifications`, `warning_amber`
+
 ## action (115)
 
 - `account_balance`
