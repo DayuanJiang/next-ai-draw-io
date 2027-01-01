@@ -106,10 +106,11 @@ export async function blockedUrlReason(
     // Fast path: obvious string matches and literal IPs.
     if (isPrivateHostname(hostname)) return "private"
 
-    // Resolve DNS and reject if any address is private.
+    // Resolve DNS and reject if any address is private (or none returned).
     const stripped = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "")
     try {
         const addresses = await lookup(stripped, { all: true })
+        if (addresses.length === 0) return "unresolved"
         return addresses.some(({ address }) => isPrivateIp(address))
             ? "private"
             : null
@@ -131,7 +132,9 @@ export const publicOnlyLookup: LookupFunction = (
 ) => {
     lookup(hostname, { ...options, all: true }).then(
         (addresses) => {
-            if (addresses.some(({ address }) => isPrivateIp(address))) {
+            if (addresses.length === 0) {
+                callback(new Error(`${hostname} did not resolve`), [])
+            } else if (addresses.some(({ address }) => isPrivateIp(address))) {
                 callback(
                     new Error(`${hostname} resolves to a private address`),
                     [],
@@ -179,6 +182,7 @@ export class RedirectRefusedError extends Error {
 }
 
 const MAX_REDIRECTS = 5
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
 // Dropped when a redirect goes to another origin: those fetch drops, the
 // key headers of providers that do not use Authorization (Anthropic,
@@ -208,11 +212,31 @@ export function redirectGuardedFetch(): typeof fetch | undefined {
     if (!blockAll && !process.env.DYNAMODB_QUOTA_TABLE) return undefined
     return async (input, init) => {
         let url = input instanceof Request ? input.url : String(input)
-        let next = init
-        // A request to a private address already counts as the server's
-        let startsPrivate: boolean | undefined
-        // With private URLs blocked, the connection must not reach one either
-        const dispatcher = blockAll ? publicOnlyDispatcher : undefined
+        let next: RequestInit | undefined =
+            input instanceof Request
+                ? {
+                      ...init,
+                      method: init?.method ?? input.method,
+                      headers: init?.headers ?? new Headers(input.headers),
+                      body:
+                          init?.body !== undefined
+                              ? init.body
+                              : input.body
+                                ? await input.arrayBuffer()
+                                : undefined,
+                      signal:
+                          init?.signal !== undefined
+                              ? init.signal
+                              : input.signal,
+                  }
+                : init
+        // A request to a private address already counts as the server's; only
+        // an explicitly private origin (not an unresolved name) gets that
+        // exemption, and public origins bind socket DNS from hop 0.
+        const startsPrivate =
+            !blockAll && (await blockedUrlReason(url)) === "private"
+        const dispatcher =
+            blockAll || !startsPrivate ? publicOnlyDispatcher : undefined
         for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
             const response = await fetch(url, {
                 ...next,
@@ -220,11 +244,11 @@ export function redirectGuardedFetch(): typeof fetch | undefined {
                 dispatcher,
             } as RequestInit)
             const location = response.headers.get("location")
-            if (response.status < 300 || response.status >= 400 || !location) {
+            if (!REDIRECT_STATUSES.has(response.status) || !location) {
                 return response
             }
+            response.body?.cancel().catch(() => {})
             if (blockAll) throw new RedirectRefusedError()
-            startsPrivate ??= await isPrivateUrl(url)
             const from = new URL(url)
             url = new URL(location, url).toString()
             if (!startsPrivate && (await isPrivateUrl(url))) {
