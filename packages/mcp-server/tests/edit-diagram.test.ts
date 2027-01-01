@@ -305,6 +305,22 @@ describe("editDiagram", () => {
         expect(out.ok).toBe(true)
     })
 
+    it("does not wrap an edge label added alongside its edge or on a wrapped edge", () => {
+        const label = `<mxCell id="lbl" value="HTTPS" style="text;" vertex="1" parent="e1"><mxGeometry x="-0.5" relative="1" as="geometry"/></mxCell>`
+        const wrappedEdge = `<object id="e1" label="" owner="net"><mxCell source="a" target="b"/></object>`
+        const out = editDiagram(
+            DOC,
+            [
+                { operation: "add", cell_id: "lbl", new_xml: label },
+                { operation: "add", cell_id: "e1", new_xml: wrappedEdge },
+            ],
+            {},
+        )
+        expect(out.ok).toBe(true)
+        if (!out.ok) return
+        expect(out.xml).toContain('id="lbl" value="HTTPS" style="text;html=1;"')
+    })
+
     it("is not blocked by a problem on another page", () => {
         // Page p2 has a duplicate cell id, which fails validation
         const doc = `<mxfile>${page("p1", cell("a"))}${page("p2", cell("x") + cell("x"))}</mxfile>`

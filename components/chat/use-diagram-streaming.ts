@@ -24,6 +24,7 @@ import {
     edgeIdsOf,
     readStyleClasses,
 } from "@/packages/mcp-server/src/style-classes.ts"
+import { getXmlSyntaxError } from "@/packages/mcp-server/src/xml-syntax.ts"
 import { autoFixXml } from "@/packages/mcp-server/src/xml-validation.ts"
 
 // Helper to extract complete operations from streaming input
@@ -272,24 +273,32 @@ export function useDiagramStreaming({
                 const page = targetPageXml(originalXml, selector)
                 const edges = edgeIdsOf(page)
                 const layer = defaultLayerOf(page)
+                const expandedOps = completeOps.map((op) => {
+                    if (op.operation === "delete" || !op.new_xml) {
+                        if (op.operation === "delete") edges.delete(op.cell_id)
+                        return op
+                    }
+                    const expandedXml = expandCompactCells(
+                        restoreImageData(op.new_xml, originalXml),
+                        layer,
+                    )
+                    if (
+                        !getXmlSyntaxError(`<wrapper>${expandedXml}</wrapper>`)
+                    ) {
+                        edges.delete(op.cell_id)
+                        for (const id of edgeIdsOf(expandedXml)) edges.add(id)
+                    }
+                    return { ...op, new_xml: expandedXml }
+                })
                 const { result } = applyDiagramOperations(
                     originalXml,
-                    completeOps.map((op) =>
-                        op.new_xml
-                            ? {
+                    expandedOps.map((op) =>
+                        op.operation === "delete" || !op.new_xml
+                            ? op
+                            : {
                                   ...op,
-                                  new_xml: addDefaultStyles(
-                                      expandCompactCells(
-                                          restoreImageData(
-                                              op.new_xml,
-                                              originalXml,
-                                          ),
-                                          layer,
-                                      ),
-                                      edges,
-                                  ),
-                              }
-                            : op,
+                                  new_xml: addDefaultStyles(op.new_xml, edges),
+                              },
                     ),
                     selector,
                 )
