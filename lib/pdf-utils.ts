@@ -71,7 +71,10 @@ export async function extractPdfText(file: File): Promise<string> {
  * Check if a file is a PDF
  */
 export function isPdfFile(file: File): boolean {
-    return file.type === "application/pdf" || file.name.endsWith(".pdf")
+    return (
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf")
+    )
 }
 
 /**
