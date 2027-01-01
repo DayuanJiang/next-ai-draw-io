@@ -11,8 +11,8 @@ workflows:
         - 'actions/download-artifact@v7.0.0'
         - 'actions/upload-artifact@v6.0.0'
         - 'aws-actions/amazon-ecr-login@v2.2.1'
-        - 'aws-actions/amazon-ecs-deploy-task-definition@v2.6.4'
-        - 'aws-actions/amazon-ecs-render-task-definition@v1.9.1'
+        - 'aws-actions/amazon-ecs-deploy-task-definition@v2.6.5'
+        - 'aws-actions/amazon-ecs-render-task-definition@v1.9.2'
         - 'aws-actions/configure-aws-credentials@v5.1.1'
         - 'docker/build-push-action@v6.19.2'
         - 'docker/login-action@v3.7.0'
@@ -73,14 +73,14 @@ dependencies:
         commit: 'sha1-4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47'
         owner_id: 57468012
         repo_id: 220389860
-    'aws-actions/amazon-ecs-deploy-task-definition@v2.6.4':
-        ref: 'v2.6.4'
-        commit: 'sha1-a00d4d57ac0de1a99b39fe469f3d898d38717c2b'
+    'aws-actions/amazon-ecs-deploy-task-definition@v2.6.5':
+        ref: 'v2.6.5'
+        commit: 'sha1-9063232df05ea8445e5f7a43715a5e9b8a5cfa9f'
         owner_id: 57468012
         repo_id: 220386210
-    'aws-actions/amazon-ecs-render-task-definition@v1.9.1':
-        ref: 'v1.9.1'
-        commit: 'sha1-8d79160660ad39c402a16e5fc7cd2a32e8f7d6b7'
+    'aws-actions/amazon-ecs-render-task-definition@v1.9.2':
+        ref: 'v1.9.2'
+        commit: 'sha1-312c0ac6c469114106a46ec75c89d84f232c0ddc'
         owner_id: 57468012
         repo_id: 220388673
     'aws-actions/configure-aws-credentials@v5.1.1':

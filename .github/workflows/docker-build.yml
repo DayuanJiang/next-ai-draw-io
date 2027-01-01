@@ -192,7 +192,7 @@ jobs:
       - name: Render the task definition
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: taskdef
-        uses: aws-actions/amazon-ecs-render-task-definition@v1.9.1
+        uses: aws-actions/amazon-ecs-render-task-definition@v1.9.2
         with:
           task-definition-family: next-ai-draw-io
           container-name: app
@@ -209,7 +209,7 @@ jobs:
       # (ECS also rolls it back)
       - name: Deploy to ECS
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: aws-actions/amazon-ecs-deploy-task-definition@v2.6.4
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2.6.5
         with:
           task-definition: ${{ steps.taskdef.outputs.task-definition }}
           cluster: default
