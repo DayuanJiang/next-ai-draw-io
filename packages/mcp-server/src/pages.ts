@@ -88,6 +88,9 @@ function escapeAttr(s: string): string {
 export const attr = (el: Element, name: string) =>
     el.getAttributeNode(name)?.value ?? ""
 
+const pageName = (page: Element, index: number) =>
+    attr(page, "name") || `Page-${index + 1}`
+
 /**
  * Strip a leading <?xml ... ?> declaration from an XML string. The XML spec
  * only permits the declaration at the very start of a document, so embedding
@@ -218,7 +221,7 @@ export function projectPage(
         ok: true,
         xml: `<mxfile host="app.diagrams.net"${vars ? ` vars="${escapeAttr(vars)}"` : ""}>${serializer.serializeToString(found.element)}</mxfile>`,
         index: found.index,
-        name: attr(found.element, "name"),
+        name: pageName(found.element, found.index),
     }
 }
 
@@ -240,7 +243,7 @@ export function listPagesFromDoc(doc: Document): PageInfo[] {
     diagrams.forEach((d, idx) => {
         result.push({
             id: attr(d, "id"),
-            name: attr(d, "name") || `Page-${idx + 1}`,
+            name: pageName(d, idx),
             index: idx,
             cellCount: countCells(d),
         })
@@ -275,12 +278,16 @@ export function findPageElement(
         return null
     }
     if (selector?.page_name) {
+        // A default name from list_pages must never shadow an explicit name.
         for (let i = 0; i < diagrams.length; i++) {
             if (attr(diagrams[i], "name") === selector.page_name) {
                 return { element: diagrams[i], index: i }
             }
         }
-        return null
+        const index = diagrams.findIndex(
+            (d, i) => pageName(d, i) === selector.page_name,
+        )
+        return index < 0 ? null : { element: diagrams[index], index }
     }
     if (selector && selector.page_index !== undefined) {
         const idx = selector.page_index
@@ -383,6 +390,17 @@ export function deletePageFromDoc(
     const found = findPageElement(doc, selector)
     if (!found) {
         return { ok: false, reason: "Page not found" }
+    }
+    // Deleting a tab shifts the generated Page-N names of later tabs.
+    if (
+        !selector.page_id &&
+        selector.page_name &&
+        !attr(found.element, "name")
+    ) {
+        return {
+            ok: false,
+            reason: "Cannot delete by a generated page name. Use page_id from list_pages or the current page_index",
+        }
     }
     if (listPagesFromDoc(doc).length <= 1) {
         return { ok: false, reason: "Cannot delete the only remaining page" }

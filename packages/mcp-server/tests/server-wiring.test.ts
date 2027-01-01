@@ -613,6 +613,69 @@ describe("MCP server wiring: an operation without cell_id", () => {
 })
 
 describe("MCP server wiring: pages", () => {
+    it("reads and renames a loaded page by the default name list_pages reports", async () => {
+        await callTool("start_session", {})
+        const unnamed = page("p2", "", box("2", "Design")).replace(
+            ' name=""',
+            "",
+        )
+        const xml = `<mxfile>${page("p1", "Overview", box("2", "A"))}${unnamed}</mxfile>`
+        await callTool("load_diagram", { xml })
+        expect(textOf(await callTool("list_pages", {}))).toContain(
+            '[1] id="p2" name="Page-2"',
+        )
+        const selector = { page_name: "Page-2" }
+        const shown = textOf(await callTool("get_diagram", selector))
+        expect(shown).toContain('Page index=1 ("Page-2")')
+        expect(shown).toContain('value="Design"')
+        await callTool("rename_page", { ...selector, new_name: "Details" })
+        expect(textOf(await callTool("list_pages", {}))).toContain(
+            '[1] id="p2" name="Details"',
+        )
+        expect((await callTool("get_diagram", selector)).isError).toBe(true)
+    })
+
+    it("refuses to delete by a default name that shifts after a deletion", async () => {
+        await callTool("start_session", {})
+        const xml = `<mxfile>${["p1", "p2", "p3"]
+            .map((id) => page(id, "", box("2", id)))
+            .join("")}</mxfile>`
+        await callTool("load_diagram", { xml })
+        const pages = async () => textOf(await callTool("list_pages", {}))
+        const before = await pages()
+        expect(before).toContain('[1] id="p2" name="Page-2"')
+        const remove = () => callTool("delete_page", { page_name: "Page-2" })
+        const refused = await remove()
+        expect(refused.isError).toBe(true)
+        expect(textOf(refused)).toContain("page_id")
+        expect(await pages()).toBe(before)
+
+        const deleted = await callTool("delete_page", {
+            page_id: "p1",
+            page_name: "Page-2",
+        })
+        expect(textOf(deleted)).toContain("id=p1")
+        expect((await remove()).isError).toBe(true)
+        expect(await pages()).toContain('[1] id="p3" name="Page-2"')
+    })
+
+    it("keeps targeting an explicit name when an earlier page has that default name", async () => {
+        await callTool("start_session", {})
+        const xml = `<mxfile>${page("p1", "", box("2", "A"))}${page("p2", "Old", box("2", "B"))}</mxfile>`
+        await callTool("load_diagram", { xml })
+        const renamed = await callTool("rename_page", {
+            page_id: "p2",
+            new_name: "Page-1",
+        })
+        expect(textOf(renamed)).toContain(
+            "page_name selects the page at index 1",
+        )
+        const shown = await callTool("get_diagram", { page_name: "Page-1" })
+        expect(textOf(shown)).toContain('Page index=1 ("Page-1")')
+        const deleted = await callTool("delete_page", { page_name: "Page-1" })
+        expect(textOf(deleted)).toContain("id=p2")
+    })
+
     it("selects a page by a name with & and lists the pages when none matches", async () => {
         const drawn = await callTool("create_new_diagram", {
             xml: `<mxfile>${page("p1", "Overview", box("2", "A"))}${page("p2", "Lab", box("2", "B"))}</mxfile>`,

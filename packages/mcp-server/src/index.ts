@@ -1918,14 +1918,18 @@ function seenWithPageChange(
 }
 
 /**
- * draw.io allows two pages of one name, but page_name then finds only the
- * first: say so when add_page or rename_page made a second one
+ * Tell the caller which page a shared name selects after an add or rename.
  */
 function sameNameNote(doc: Document, name: string): string {
-    const count = listPagesFromDoc(doc).filter((p) => p.name === name).length
-    return count > 1
-        ? `\n\nNote: ${count} pages are now named "${name}", and page_name selects only the first one. Target the others with page_id or page_index, or give this page another name.`
-        : ""
+    const matches = listPagesFromDoc(doc).filter((p) => p.name === name)
+    if (matches.length < 2) return ""
+    const selected = findPageElement(doc, { page_name: name })
+    if (!selected) return ""
+    const target =
+        selected.index === matches[0].index
+            ? "only the first one"
+            : `the page at index ${selected.index}`
+    return `\n\nNote: ${matches.length} pages are now named "${name}", and page_name selects ${target}. Target the others with page_id or page_index, or give this page another name.`
 }
 
 // Tool: list_pages
@@ -2083,7 +2087,7 @@ registerTool(
     {
         title: "Delete page",
         description:
-            "Delete a page (tab) from the current diagram. At least one of page_id / page_name / page_index is required. Refuses to delete the last remaining page — the editor needs at least one tab.",
+            "Delete a page (tab) by page_id, page_name, or page_index. For unnamed pages, use page_id or the current page_index because generated Page-N names shift after a deletion. Refuses to delete the last remaining page.",
         inputSchema: {
             ...pageSelectorSchema,
         },
