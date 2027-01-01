@@ -30,14 +30,14 @@ LM Studio 等本機 OpenAI 相容服務也用同樣的方式。把基礎 URL 設
 
 ```bash
 ANTHROPIC_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 也可以用 Bearer 權杖驗證，例如透過會核發 OAuth 風格權杖的閘道時：
 
 ```bash
 ANTHROPIC_AUTH_TOKEN=your_auth_token
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 `ANTHROPIC_API_KEY` 會作為 `x-api-key` 標頭傳送，`ANTHROPIC_AUTH_TOKEN` 會作為 `Authorization: Bearer <token>` 傳送。兩者不能同時使用，只設定其中一個。
@@ -182,7 +182,7 @@ AIHubMix 用一個 API Key 提供 Claude、GPT、Gemini、DeepSeek 等模型。
 
 ```bash
 AIHUBMIX_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 也可以設定自訂端點：

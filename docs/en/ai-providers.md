@@ -30,14 +30,14 @@ LM Studio and other local OpenAI-compatible servers work the same way. Set the b
 
 ```bash
 ANTHROPIC_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 You can also sign in with a Bearer token, for example when you go through a gateway that issues OAuth-style tokens:
 
 ```bash
 ANTHROPIC_AUTH_TOKEN=your_auth_token
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 `ANTHROPIC_API_KEY` is sent as the `x-api-key` header, and `ANTHROPIC_AUTH_TOKEN` is sent as `Authorization: Bearer <token>`. The two cannot be used together, so set only one.
@@ -182,7 +182,7 @@ AIHubMix gives you Claude, GPT, Gemini, DeepSeek and other models with one API k
 
 ```bash
 AIHUBMIX_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 Optionally, set a custom endpoint:

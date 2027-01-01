@@ -3,7 +3,7 @@
  * Accepts a PNG image and answers with the validation result as JSON.
  */
 
-import { generateText, Output } from "ai"
+import { generateText, NoObjectGeneratedError, Output } from "ai"
 import { checkAccessCode, rejectCrossSite } from "@/lib/access-code"
 import { getValidationModel } from "@/lib/ai-providers"
 import {
@@ -20,6 +20,10 @@ export const maxDuration = 30
 
 // Data URL length cap (~3.75 MB of PNG), well above a normal diagram capture
 const MAX_IMAGE_DATA_LENGTH = 5 * 1024 * 1024
+
+// Leave headroom above the small JSON reply so thinking/reasoning models do
+// not exhaust the cap before emitting structured output (unused cap is free).
+const VALIDATION_MAX_OUTPUT_TOKENS = 4096
 
 interface ValidateDiagramRequest {
     imageData: string // Base64 PNG data URL
@@ -127,7 +131,7 @@ export async function POST(req: Request): Promise<Response> {
                 parseInt(process.env.VALIDATION_TIMEOUT || "10000", 10),
             ) || 10000
 
-        const { output, totalUsage } = await generateText({
+        const result = await generateText({
             model,
             output: Output.object({ schema: ValidationResultSchema }),
             system: VALIDATION_SYSTEM_PROMPT,
@@ -146,7 +150,7 @@ export async function POST(req: Request): Promise<Response> {
                     ],
                 },
             ],
-            maxOutputTokens: 1024,
+            maxOutputTokens: VALIDATION_MAX_OUTPUT_TOKENS,
             // Ends with the request: the user pressed Stop, or left
             abortSignal: req.signal,
             timeout,
@@ -158,7 +162,25 @@ export async function POST(req: Request): Promise<Response> {
             }),
         })
         if (countsQuota) {
-            await recordTokenUsage(userId, totalUsage.totalTokens ?? 0)
+            await recordTokenUsage(userId, result.totalUsage.totalTokens ?? 0)
+        }
+        let output
+        try {
+            output = result.output
+        } catch (outputError) {
+            console.error("[validate-diagram] Failed to parse output:", {
+                sessionId,
+                finishReason: result.finishReason,
+                usage: result.totalUsage,
+                error:
+                    outputError instanceof Error
+                        ? outputError.message
+                        : String(outputError),
+            })
+            return notChecked(
+                "checkFailed",
+                "The model could not check the screenshot.",
+            )
         }
         if (sessionId) {
             console.log(
@@ -170,7 +192,15 @@ export async function POST(req: Request): Promise<Response> {
         // Log with session context if available
         const errorMessage =
             error instanceof Error ? error.message : String(error)
-        console.error("[validate-diagram] Error:", errorMessage)
+        if (NoObjectGeneratedError.isInstance(error)) {
+            console.error("[validate-diagram] Error:", {
+                error: errorMessage,
+                finishReason: error.finishReason,
+                usage: error.usage,
+            })
+        } else {
+            console.error("[validate-diagram] Error:", errorMessage)
+        }
 
         // The model's own words stay in the log: on the server's key they
         // can name its account

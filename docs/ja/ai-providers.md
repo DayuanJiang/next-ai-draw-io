@@ -30,14 +30,14 @@ LM Studio などのローカルな OpenAI 互換サーバーも同じ方法で�
 
 ```bash
 ANTHROPIC_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 Bearer トークンでサインインすることもできます。OAuth スタイルのトークンを発行するゲートウェイを経由する場合などです。
 
 ```bash
 ANTHROPIC_AUTH_TOKEN=your_auth_token
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 `ANTHROPIC_API_KEY` は `x-api-key` ヘッダーで送信され、`ANTHROPIC_AUTH_TOKEN` は `Authorization: Bearer <token>` で送信されます。2 つは同時に使えないので、どちらか一方だけを設定してください。
@@ -182,7 +182,7 @@ AIHubMix では、1 つの API キーで Claude、GPT、Gemini、DeepSeek など
 
 ```bash
 AIHUBMIX_API_KEY=your_api_key
-AI_MODEL=claude-sonnet-4-5-20250929
+AI_MODEL=claude-sonnet-5-5
 ```
 
 必要に応じて、カスタムエンドポイントを設定できます。
