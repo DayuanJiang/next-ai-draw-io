@@ -281,6 +281,103 @@ describe("the streaming preview of edit_diagram", () => {
             'style="rounded=1;whiteSpace=wrap;html=1;"',
         )
     })
+
+    it("does not wrap an edge label added in the same streaming batch as its edge", () => {
+        mocks.loadDiagram.mockClear()
+        const messages = [
+            {
+                id: "m1",
+                role: "assistant",
+                parts: [
+                    {
+                        type: "tool-edit_diagram",
+                        toolCallId: "edit-edge-label",
+                        state: "input-streaming",
+                        input: {
+                            operations: [
+                                {
+                                    operation: "add",
+                                    cell_id: "l1",
+                                    new_xml:
+                                        '<mxCell id="l1" value="yes" style="text;" vertex="1" parent="e1"><mxGeometry x="-0.5" relative="1" as="geometry"/></mxCell>',
+                                },
+                                {
+                                    operation: "add",
+                                    cell_id: "e1",
+                                    new_xml:
+                                        '<object id="e1" label="" owner="net"><mxCell source="a" target="b"/></object>',
+                                },
+                            ],
+                        },
+                    },
+                ],
+            },
+        ] as any
+        renderHook(() =>
+            useDiagramStreaming({
+                messages,
+                processedToolCallsRef: { current: new Set() },
+                editDiagramOriginalXmlRef: { current: new Map() },
+                loadedMessageIdsRef: { current: new Set() },
+            }),
+        )
+        expect(mocks.loadDiagram).toHaveBeenCalledTimes(1)
+        expect(mocks.loadDiagram.mock.calls[0][0]).toContain(
+            'id="l1" value="yes" style="text;html=1;"',
+        )
+    })
+
+    it("keeps an existing edge recognized while its streamed update is still incomplete", () => {
+        mocks.loadDiagram.mockClear()
+        mocks.canvas = page(
+            `${box("a")}${box("b")}<mxCell id="e1" edge="1" parent="1" source="a" target="b"><mxGeometry relative="1" as="geometry"/></mxCell>`,
+        )
+        try {
+            const messages = [
+                {
+                    id: "m1",
+                    role: "assistant",
+                    parts: [
+                        {
+                            type: "tool-edit_diagram",
+                            toolCallId: "edit-incomplete-edge",
+                            state: "input-streaming",
+                            input: {
+                                operations: [
+                                    {
+                                        operation: "add",
+                                        cell_id: "l1",
+                                        new_xml:
+                                            '<mxCell id="l1" value="yes" style="text;" vertex="1" parent="e1"><mxGeometry x="-0.5" relative="1" as="geometry"/></mxCell>',
+                                    },
+                                    {
+                                        operation: "update",
+                                        cell_id: "e1",
+                                        new_xml:
+                                            '<mxCell id="e1" source="a" tar',
+                                    },
+                                ],
+                            },
+                        },
+                    ],
+                },
+            ] as any
+            renderHook(() =>
+                useDiagramStreaming({
+                    messages,
+                    processedToolCallsRef: { current: new Set() },
+                    editDiagramOriginalXmlRef: { current: new Map() },
+                    loadedMessageIdsRef: { current: new Set() },
+                }),
+            )
+            expect(mocks.loadDiagram).toHaveBeenCalledTimes(1)
+            expect(mocks.loadDiagram.mock.calls[0][0]).toContain(
+                'id="l1" value="yes" style="text;html=1;"',
+            )
+        } finally {
+            mocks.canvas = null
+        }
+    })
 })
 
 describe("the streaming preview on the model's page", () => {

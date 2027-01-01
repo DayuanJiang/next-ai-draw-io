@@ -82,7 +82,10 @@ export function editDiagram(
 ): EditOutcome {
     const errors: string[] = []
     const fixes: string[] = []
-    const prepared: DiagramOperation[] = []
+    const expanded: Array<{
+        op: DiagramOperation
+        keepsPlainLabel: boolean
+    }> = []
 
     // Edges already on the page, so a label added to one is not wrapped,
     // its plain text labels, which an update keeps plain, and the layer a
@@ -106,7 +109,8 @@ export function editDiagram(
         }
         const op: DiagramOperation = { ...sent, cell_id: cellId }
         if (op.operation === "delete" || !op.new_xml) {
-            prepared.push(op)
+            if (op.operation === "delete") edges.delete(op.cell_id)
+            expanded.push({ op, keepsPlainLabel: false })
             continue
         }
         // (a code fence or a CDATA section around the cell is taken off)
@@ -145,22 +149,38 @@ export function editDiagram(
             )
             continue
         }
-        // The defaults the model is told not to write (style-classes.ts),
-        // added after the fixes so a repaired cell gets them too; the
-        // pictures it was shown as references (embedded-images.ts) go back
-        // in, and the named styles of the drawings so far are expanded
-        prepared.push({
-            ...op,
-            new_xml: addDefaultStyles(
-                applyStyleClasses(
-                    expandCompactCells(restoreImageData(cellXml, xml), layer),
-                ),
-                edges,
-                plainLabels.get(op.cell_id) === labelOf(cellXml),
-            ),
+        // The pictures the model was shown as references (embedded-images.ts)
+        // go back in, compact cells expand, and the named styles of the
+        // drawings so far are expanded. Track edges added or replaced in this
+        // batch before adding defaults, so labels added alongside a new edge
+        // (in either order) are not given whiteSpace=wrap.
+        const styledXml = applyStyleClasses(
+            expandCompactCells(restoreImageData(cellXml, xml), layer),
+        )
+        edges.delete(op.cell_id)
+        for (const id of edgeIdsOf(styledXml)) edges.add(id)
+        expanded.push({
+            op: { ...op, new_xml: styledXml },
+            keepsPlainLabel: plainLabels.get(op.cell_id) === labelOf(cellXml),
         })
     }
     if (errors.length > 0) return { ok: false, errors, pageError: false }
+
+    // The defaults the model is told not to write (style-classes.ts),
+    // added after the fixes and batch edge discovery
+    const prepared: DiagramOperation[] = expanded.map(
+        ({ op, keepsPlainLabel }) =>
+            op.operation === "delete" || !op.new_xml
+                ? op
+                : {
+                      ...op,
+                      new_xml: addDefaultStyles(
+                          op.new_xml,
+                          edges,
+                          keepsPlainLabel,
+                      ),
+                  },
+    )
 
     const operated = applyDiagramOperations(xml, prepared, selector)
     const { errors: opErrors, unchanged } = operated

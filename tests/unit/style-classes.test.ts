@@ -480,6 +480,115 @@ describe("edge labels and empty definitions", () => {
         expect(addDefaultStyles(label, ["4"])).toContain('style="text;html=1;"')
     })
 
+    it("does not wrap a label whose parent edge is wrapped in UserObject or object", () => {
+        const wrappedUserObject = `<UserObject id="e1" label="API" link="https://example.com"><mxCell style="endArrow=classic;" edge="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></mxCell></UserObject>`
+        const wrappedObject = `<object id="e2" label="RPC" owner="core"><mxCell style="endArrow=classic;" edge="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></mxCell></object>`
+        const label1 = `<mxCell id="l1" value="yes" style="text;" vertex="1" parent="e1"><mxGeometry x="-0.5" relative="1" as="geometry"/></mxCell>`
+        const label2 = `<mxCell id="l2" value="no" style="text;" vertex="1" parent="e2"><mxGeometry x="0.5" relative="1" as="geometry"/></mxCell>`
+
+        const styled = addDefaultStyles(
+            wrappedUserObject + label1 + wrappedObject + label2,
+        )
+        expect(styled).toContain('id="l1" value="yes" style="text;html=1;"')
+        expect(styled).toContain('id="l2" value="no" style="text;html=1;"')
+
+        const file =
+            normalizeToMxfile(
+                wrapCellsInModel(
+                    cell("2", "") + cell("3", "") + wrappedUserObject,
+                ),
+                {
+                    pageId: "p1",
+                    pageName: "Page-1",
+                },
+            ) ?? ""
+        const outcome = editDiagram(
+            file,
+            [{ operation: "add", cell_id: "l1", new_xml: label1 }],
+            {},
+        )
+        expect(outcome.ok).toBe(true)
+        if (!outcome.ok) return
+        expect(outcome.xml).toContain(
+            'id="l1" value="yes" style="text;html=1;"',
+        )
+    })
+
+    it("does not wrap a label added in the same editDiagram batch as its edge", () => {
+        const file =
+            normalizeToMxfile(wrapCellsInModel(cell("2", "") + cell("3", "")), {
+                pageId: "p1",
+                pageName: "Page-1",
+            }) ?? ""
+        const compactEdge = '<mxCell id="e1" source="2" target="3"/>'
+        const label = `<mxCell id="l1" value="yes" style="text;" vertex="1" parent="e1"><mxGeometry x="-0.5" relative="1" as="geometry"/></mxCell>`
+
+        // Edge added before its label
+        const edgeFirst = editDiagram(
+            file,
+            [
+                { operation: "add", cell_id: "e1", new_xml: compactEdge },
+                { operation: "add", cell_id: "l1", new_xml: label },
+            ],
+            {},
+        )
+        expect(edgeFirst.ok).toBe(true)
+        if (!edgeFirst.ok) return
+        expect(edgeFirst.xml).toContain(
+            'id="l1" value="yes" style="text;html=1;"',
+        )
+
+        // Label added before its edge in the same batch
+        const labelFirst = editDiagram(
+            file,
+            [
+                { operation: "add", cell_id: "l1", new_xml: label },
+                { operation: "add", cell_id: "e1", new_xml: compactEdge },
+            ],
+            {},
+        )
+        expect(labelFirst.ok).toBe(true)
+        if (!labelFirst.ok) return
+        expect(labelFirst.xml).toContain(
+            'id="l1" value="yes" style="text;html=1;"',
+        )
+    })
+
+    it("wraps a child shape when an edge id is replaced with a container in the same batch", () => {
+        const file =
+            normalizeToMxfile(
+                wrapCellsInModel(cell("2", "") + cell("3", "") + edge("4", "")),
+                {
+                    pageId: "p1",
+                    pageName: "Page-1",
+                },
+            ) ?? ""
+        const outcome = editDiagram(
+            file,
+            [
+                { operation: "delete", cell_id: "4" },
+                {
+                    operation: "add",
+                    cell_id: "4",
+                    new_xml:
+                        '<mxCell id="4" value="Group" style="swimlane;" x="0" y="0" w="200" h="120"/>',
+                },
+                {
+                    operation: "add",
+                    cell_id: "5",
+                    new_xml:
+                        '<mxCell id="5" value="Step" style="rounded=1;" parent="4" x="20" y="40" w="120" h="40"/>',
+                },
+            ],
+            {},
+        )
+        expect(outcome.ok).toBe(true)
+        if (!outcome.ok) return
+        expect(outcome.xml).toContain(
+            'id="5" value="Step" style="rounded=1;whiteSpace=wrap;html=1;"',
+        )
+    })
+
     it("treats a cell marked edge and vertex as an edge", () => {
         const both = `<mxCell id="5" style="rounded=1;" edge="1" vertex="1" parent="1" source="2" target="3"><mxGeometry relative="1" as="geometry"/></mxCell>`
         expect(addDefaultStyles(both)).toContain('style="rounded=1;html=1;"')

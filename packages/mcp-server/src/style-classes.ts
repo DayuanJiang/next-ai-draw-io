@@ -226,19 +226,6 @@ export function applyStyleClasses(
     )
 }
 
-/** The ids of the edges in the XML, whose child vertices are edge labels */
-export function edgeIdsOf(xml: string): Set<string> {
-    const ids = new Set<string>()
-    for (const [, attrText] of xml.matchAll(CELL_TAG)) {
-        const attrs = new Map(
-            readAttributes(attrText).map((a) => [a.name, a.value]),
-        )
-        const id = attrs.get("id")
-        if (id && attrs.get("edge") === "1") ids.add(id)
-    }
-    return ids
-}
-
 // An mxCell opening tag and, for a cell with a link or custom data, the
 // opening tag of the <object> or <UserObject> around it
 const CELL_AND_WRAPPER =
@@ -258,7 +245,7 @@ function cellsIn(xml: string) {
             const wrapper =
                 wrapperText === undefined ? undefined : attrsOf(wrapperText)
             return {
-                id: (wrapper ?? cell).get("id"),
+                id: wrapper?.get("id") || cell.get("id"),
                 // (a single-quoted value may hold a double quote, which a
                 // saved cell has as &quot;)
                 label: (
@@ -268,6 +255,15 @@ function cellsIn(xml: string) {
             }
         },
     )
+}
+
+/** The ids of the edges in the XML, whose child vertices are edge labels */
+export function edgeIdsOf(xml: string): Set<string> {
+    const ids = new Set<string>()
+    for (const { id, cell } of cellsIn(xml)) {
+        if (id && cell.get("edge") === "1") ids.add(id)
+    }
+    return ids
 }
 
 /** The label of the cell an edit operation sends */
