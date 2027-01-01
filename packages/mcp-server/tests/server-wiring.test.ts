@@ -683,6 +683,12 @@ describe("MCP server wiring: export_diagram", () => {
             () => ({ isError: true }),
         )
         expect(empty.isError).toBe(true)
+        // So did the path of a folder, in that folder
+        const folder = `${join(dataDir, "out")}/`
+        const noName = await callTool("export_diagram", { path: folder })
+        expect(noName.isError).toBe(true)
+        expect(textOf(noName)).toContain(`${folder} is a folder`)
+        expect(existsSync(folder)).toBe(false)
     })
 
     it("says that a .drawio file of one page leaves the other pages out", async () => {

@@ -1568,6 +1568,13 @@ registerTool(
         page_index,
     }) => {
         const path = expandHome(rawPath)
+        // A folder has no file name to put the extension on: ~/Desktop/ was
+        // saved as the hidden file ~/Desktop/.drawio
+        if (/[\\/]$/.test(path)) {
+            return fail(
+                `${rawPath} is a folder, so nothing was saved. Add a file name to the path, such as ${rawPath}diagram.drawio.`,
+            )
+        }
         // start_session may replace currentSession while this waits
         const session = activeSession()
 
