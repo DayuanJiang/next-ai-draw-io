@@ -19,14 +19,14 @@ Shapes are organized by vendor: `mxgraph.rack.{vendor}.{model}`
 
 - `arx_500`
 - `big_ip_1600`
-- `big_ip_2000`
-- `big_ip_4000`
+- `big_ip_2x00`
+- `big_ip_4x00`
 
 ### Dell
 
 - `dell_poweredge_1u`
 - `poweredge_630`
-- `poweredge_730`
+- `poweredge_r730`
 
 ### HPE Aruba
 
