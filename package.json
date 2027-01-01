@@ -104,7 +104,7 @@
         ]
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.10",
+        "@biomejs/biome": "2.6.12",
         "@opennextjs/cloudflare": "^1.21.2",
         "@playwright/test": "^1.57.0",
         "@tailwindcss/postcss": "^4",
