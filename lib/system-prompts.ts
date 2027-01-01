@@ -154,7 +154,7 @@ Shape (vertex) example:
 
 Connector (edge) example:
 \`\`\`xml
-<mxCell id="3" style="edgeStyle=orthogonalEdgeStyle;" source="2" target="4"/>
+<mxCell id="3" style="edgeStyle=orthogonalEdgeStyle;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" source="2" target="4"/>
 \`\`\`
 
 ${CUSTOM_DATA_RULE}
