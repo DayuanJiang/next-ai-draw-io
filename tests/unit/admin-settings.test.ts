@@ -40,6 +40,14 @@ describe("loadSettings", () => {
         expect(loadSettings()).toEqual({ TEST_ADMIN_VAR: "abc" })
     })
 
+    it("reads a settings file that starts with a UTF-8 BOM", () => {
+        fs.writeFileSync(
+            process.env.SETTINGS_FILE!,
+            `\uFEFF${JSON.stringify({ version: 1, values: { TEST_ADMIN_VAR: "abc" } })}`,
+        )
+        expect(loadSettings()).toEqual({ TEST_ADMIN_VAR: "abc" })
+    })
+
     it("drops non-string values from a corrupted file", () => {
         fs.writeFileSync(
             process.env.SETTINGS_FILE!,
