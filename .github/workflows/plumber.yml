@@ -1,0 +1,29 @@
+name: Plumber
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  plumber:
+    name: Workflow security check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # lets Plumber read workflow states and one run log to prove the token scope
+      security-events: write # uploads the findings to Code Scanning
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+
+      - uses: getplumber/plumber@v0.7.40
+        with:
+          min-points: 85
+          # A pull request from a fork gets a read-only token, so the Code Scanning upload is skipped there
+          upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
